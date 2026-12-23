@@ -1,0 +1,991 @@
+import {
+    DEFAULT_BONUS_POINTS,
+    defaultGameRules,
+    defaultAwards,
+    defaultAwardsV2,
+    defaultRoster,
+    defaultTestQuestions,
+    defaultQuestions,
+    defaultBonusQuestions,
+    normalizeTestFoulPenalty,
+    normalizeRoster,
+    normalizeGameRules,
+    normalizeAwards,
+    normalizeQuestions,
+    normalizeBonusQuestions,
+    buildIdentityKey,
+    escapeHtml,
+    state
+} from "./config-state.js";
+import {
+    getMergedCompanyRoster,
+    getGroupOptionsForBonusQ,
+    syncConsolePassword,
+    syncRoster,
+    syncGameRules,
+    syncAwards,
+    syncQuestions,
+    syncHotelWifi
+} from "./firebase-sync.js";
+
+function getDisplayCompanyRoster() {
+    return getMergedCompanyRoster();
+}
+
+export function renderModals() {
+    const baseUrl = window.location.origin + window.location.pathname;
+    const playerQrUrl = `${baseUrl}?room=${encodeURIComponent(state.roomCode)}&role=player`;
+    const consoleQrUrl = `${baseUrl}?room=${encodeURIComponent(state.roomCode)}&role=console`;
+    const isConsoleQr = state.qrTargetRole === 'console';
+    const activeQrUrl = isConsoleQr ? consoleQrUrl : playerQrUrl;
+    const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(activeQrUrl)}`;
+
+    const qList = normalizeQuestions(state.questions);
+    const tList = normalizeQuestions(state.testQuestions, defaultTestQuestions);
+    const testPenaltyVal = normalizeTestFoulPenalty(state.testFoulPenalty);
+    const bonusList = normalizeBonusQuestions(state.bonusQuestions);
+    const rosterList = normalizeRoster(state.roster);
+    const mergedCompanyRoster = getDisplayCompanyRoster();
+    const rules = normalizeGameRules(state.gameRules);
+
+    const editingVer = state.editingAwardsVersion === 2 ? 2 : 1;
+    const awardsList = editingVer === 2
+        ? normalizeAwards(state.awardsV2, defaultAwardsV2)
+        : normalizeAwards(state.awardsV1, defaultAwards);
+
+    const wifi = state.hotelWifi || { ssid: '', password: '' };
+
+    return `
+        ${state.showQR ? `
+            <div class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                <div class="bg-white border-2 border-[#1e3a5f] rounded-3xl p-6 max-w-md w-full shadow-2xl relative text-center">
+                    <button onclick="toggleQR(false)" class="absolute top-4 right-5 text-gray-400 hover:text-gray-900 font-black text-xl leading-none">✕</button>
+                    <h3 class="text-xl md:text-2xl font-black text-[#1e3a5f] mb-1">${isConsoleQr ? '掃描 QR Code 進入控制台' : '掃描 QR Code 參賽'}</h3>
+                    <p class="text-sm md:text-base text-gray-500 mb-2.5">
+                        房間代碼: <span class="text-red-600 font-black">${state.roomCode}</span>
+                        ${isConsoleQr ? '・<span class="text-[#1e3a5f] font-bold">控制台連結（需密碼）</span>' : ''}
+                    </p>
+                    <div class="bg-gray-50 p-3.5 rounded-2xl inline-block mb-3.5 border border-gray-200 shadow-inner">
+                        <img src="${qrApiUrl}" alt="QR Code" class="w-56 h-56 mx-auto block" />
+                    </div>
+                    <div class="mb-3.5">
+                        <input type="text" readonly value="${activeQrUrl}" onclick="this.select();" class="w-full bg-gray-100 border border-gray-300 rounded-lg px-2.5 py-1 text-xs md:text-sm text-gray-700 text-center select-all cursor-pointer" />
+                        <span class="text-[11px] md:text-xs text-gray-400 mt-1 block">點擊上方網址即可直接複製連結</span>
+                    </div>
+
+                    ${!isConsoleQr ? `
+                        <div class="mb-4 p-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-left space-y-2.5">
+                            <div class="text-sm md:text-base font-black text-[#1e3a5f]"><span class="text-base md:text-lg">📶</span> 現場飯店 Wi-Fi</div>
+                            <div class="flex items-center gap-2">
+                                <label for="qr-wifi-ssid" class="text-sm md:text-base font-bold text-gray-600 w-12 shrink-0">帳號：</label>
+                                <input
+                                    id="qr-wifi-ssid"
+                                    type="text"
+                                    value="${escapeHtml(wifi.ssid || '')}"
+                                    oninput="updateHotelWifiField('ssid', this.value)"
+                                    placeholder="點擊輸入 Wi-Fi 名稱"
+                                    class="flex-1 min-w-0 bg-white border border-gray-300 focus:border-[#2563eb] rounded-lg px-2.5 py-1 text-sm md:text-base font-mono font-black text-gray-900 outline-none"
+                                />
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label for="qr-wifi-pwd" class="text-sm md:text-base font-bold text-gray-600 w-12 shrink-0">密碼：</label>
+                                <input
+                                    id="qr-wifi-pwd"
+                                    type="text"
+                                    value="${escapeHtml(wifi.password || '')}"
+                                    oninput="updateHotelWifiField('password', this.value)"
+                                    placeholder="點擊輸入 Wi-Fi 密碼"
+                                    class="flex-1 min-w-0 bg-white border border-gray-300 focus:border-[#2563eb] rounded-lg px-2.5 py-1 text-sm md:text-base font-mono font-black text-red-600 outline-none"
+                                />
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <button onclick="toggleQR(false)" class="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white font-black rounded-xl text-base md:text-lg shadow transition">關閉視窗</button>
+                </div>
+            </div>
+        ` : ''}
+
+        ${state.showPasswordModal ? `
+            <div class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                <div class="bg-white border-2 border-[#1e3a5f] rounded-3xl p-6 max-w-sm w-full shadow-2xl relative">
+                    <button onclick="togglePasswordModal(false)" class="absolute top-4 right-4 text-gray-400 hover:text-gray-900 font-black">✕</button>
+                    <h3 class="text-lg font-black text-[#1e3a5f] mb-1">🔑 變更控制台密碼</h3>
+                    <p class="text-[11px] text-gray-500 mb-4">修改後將即時同步至本房間（預設密碼：FST20270122）</p>
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <label class="block font-bold text-gray-700 mb-1">目前密碼</label>
+                            <input type="password" id="pwd-old" placeholder="輸入目前密碼" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2 text-gray-900 outline-none focus:border-[#2563eb]" />
+                        </div>
+                        <div>
+                            <label class="block font-bold text-gray-700 mb-1">新密碼</label>
+                            <input type="password" id="pwd-new" placeholder="請輸入新密碼（至少 4 碼）" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2 text-gray-900 outline-none focus:border-[#2563eb]" />
+                        </div>
+                        <div>
+                            <label class="block font-bold text-gray-700 mb-1">確認新密碼</label>
+                            <input type="password" id="pwd-confirm" placeholder="再次輸入新密碼" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2 text-gray-900 outline-none focus:border-[#2563eb]" />
+                        </div>
+                        ${state.passwordChangeError ? `<p class="text-red-600 font-bold text-[11px]">${escapeHtml(state.passwordChangeError)}</p>` : ''}
+                        <div class="flex gap-2 pt-2">
+                            <button onclick="togglePasswordModal(false)" class="flex-1 py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl">取消</button>
+                            <button onclick="saveNewConsolePassword()" class="flex-1 py-2.5 bg-[#1e3a5f] hover:bg-[#2563eb] text-white font-black rounded-xl">儲存新密碼</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        ` : ''}
+
+        ${state.showEditorHubModal ? `
+            <div class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                <div class="bg-white border-2 border-[#1e3a5f] rounded-3xl p-6 max-w-2xl w-full shadow-2xl relative">
+                    <button onclick="toggleEditorHubModal(false)" class="absolute top-4 right-4 text-gray-400 hover:text-gray-900 font-black">✕</button>
+                    <h3 class="text-lg font-black text-[#1e3a5f] mb-1">⚙️ 題庫與活動設定總覽</h3>
+                    <p class="text-xs text-gray-500 mb-4">請選擇要編輯的項目，所有變更皆會即時同步至大螢幕與參賽者手機</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+                        <button onclick="openHubSubModal('questions')" class="p-4 rounded-2xl border-2 border-blue-200 bg-blue-50/60 hover:border-[#2563eb] hover:bg-blue-50 transition text-left">
+                            <div class="font-black text-sm text-[#1e3a5f]">📝 正規題庫管理（${qList.length} 題）</div>
+                            <div class="text-[11px] text-gray-600 mt-1">編輯正規搶答題目、圖片/音訊網址、選項與正解</div>
+                        </button>
+                        <button onclick="openHubSubModal('test')" class="p-4 rounded-2xl border-2 border-cyan-200 bg-cyan-50/60 hover:border-cyan-500 hover:bg-cyan-50 transition text-left">
+                            <div class="font-black text-sm text-cyan-900">🧪 測試題庫與罰分（${tList.length} 題）</div>
+                            <div class="text-[11px] text-gray-600 mt-1">編輯暖身測試題與預告偷跑扣分（目前 -${testPenaltyVal} 分）</div>
+                        </button>
+                        <button onclick="openHubSubModal('bonus')" class="p-4 rounded-2xl border-2 border-amber-200 bg-amber-50/60 hover:border-amber-500 hover:bg-amber-50 transition text-left">
+                            <div class="font-black text-sm text-amber-900">⭐ 加分題庫管理（${bonusList.length} 題）</div>
+                            <div class="text-[11px] text-gray-600 mt-1">設定模式 A（四選一）、模式 B（全公司點名）、模式 C（桌號投票）</div>
+                        </button>
+                        <button onclick="openHubSubModal('roster')" class="p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/60 hover:border-emerald-500 hover:bg-emerald-50 transition text-left">
+                            <div class="font-black text-sm text-emerald-900">👥 在職人員名單（${rosterList.length} 人）</div>
+                            <div class="text-[11px] text-gray-600 mt-1">設定部門、姓名與桌號（供登入下拉選單與模式 B/C 使用）</div>
+                        </button>
+                        <button onclick="openHubSubModal('rules')" class="p-4 rounded-2xl border-2 border-indigo-200 bg-indigo-50/60 hover:border-indigo-500 hover:bg-indigo-50 transition text-left">
+                            <div class="font-black text-sm text-indigo-900">📜 遊戲規則說明</div>
+                            <div class="text-[11px] text-gray-600 mt-1">編輯大螢幕待機畫面與加分題規則文案</div>
+                        </button>
+                        <button onclick="openHubSubModal('awards')" class="p-4 rounded-2xl border-2 border-rose-200 bg-rose-50/60 hover:border-rose-500 hover:bg-rose-50 transition text-left">
+                            <div class="font-black text-sm text-rose-900">🏆 獎項名次設定（V1 / V2 雙版）</div>
+                            <div class="text-[11px] text-gray-600 mt-1">分開設定第一版與第二版獎項，中場可直接於控台一鍵切換</div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        ` : ''}
+
+        ${state.showEditModal ? `
+            <div class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                <div class="bg-white border-2 border-[#1e3a5f] rounded-3xl p-6 max-w-3xl w-full shadow-2xl flex flex-col max-h-[90vh]">
+                    <div class="flex justify-between items-center mb-3 pb-3 border-b border-gray-200">
+                        <div>
+                            <h3 class="text-lg font-black text-[#1e3a5f]">📝 編輯正規題庫（共 ${qList.length} 題）</h3>
+                            <p class="text-[11px] text-gray-500">支持圖片網址與音訊網址（如 MP3 猜歌），修改後請按「儲存並同步」</p>
+                        </div>
+                        <button onclick="toggleEditModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
+                    </div>
+                    <div id="edit-q-list" class="overflow-y-auto space-y-4 pr-2 flex-1">
+                        ${qList.map((q, idx) => `
+                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-2.5">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-xs font-black text-[#1e3a5f]">第 ${idx + 1} 題</span>
+                                    <div class="flex items-center gap-2">
+                                        <button onclick="moveRegularQ(${idx}, -1)" class="text-xs bg-white border border-gray-300 px-2 py-0.5 rounded hover:bg-gray-100" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                                        <button onclick="moveRegularQ(${idx}, 1)" class="text-xs bg-white border border-gray-300 px-2 py-0.5 rounded hover:bg-gray-100" ${idx === qList.length - 1 ? 'disabled' : ''}>↓</button>
+                                        <button onclick="deleteRegularQ(${idx})" class="text-xs text-red-600 hover:underline font-bold">刪除</button>
+                                    </div>
+                                </div>
+                                <input type="text" data-q-idx="${idx}" data-field="question" value="${escapeHtml(q.question)}" placeholder="請輸入題目內容" class="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold text-gray-900" />
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <input type="text" data-q-idx="${idx}" data-field="imageUrl" value="${escapeHtml(q.imageUrl || '')}" placeholder="圖片網址（選填）" class="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-[11px] text-gray-700" />
+                                    <input type="text" data-q-idx="${idx}" data-field="audioUrl" value="${escapeHtml(q.audioUrl || '')}" placeholder="音訊網址 MP3（選填）" class="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-[11px] text-gray-700" />
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    ${['A', 'B', 'C', 'D'].map(optKey => `
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="text-xs font-black w-5 text-center ${q.correctOption === optKey ? 'text-green-600' : 'text-gray-500'}">${optKey}</span>
+                                            <input type="text" data-q-idx="${idx}" data-opt="${optKey}" value="${escapeHtml((q.options && q.options[optKey]) || '')}" placeholder="選項 ${optKey}" class="flex-1 bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs text-gray-900" />
+                                        </div>
+                                    `).join('')}
+                                </div>
+                                <div class="flex items-center gap-2 pt-1">
+                                    <span class="text-xs font-bold text-gray-600">正確答案：</span>
+                                    <select data-q-idx="${idx}" data-field="correctOption" class="bg-white border border-gray-300 rounded-lg px-2.5 py-1 text-xs font-black text-green-700">
+                                        ${['A', 'B', 'C', 'D'].map(k => `<option value="${k}" ${q.correctOption === k ? 'selected' : ''}>選項 ${k}</option>`).join('')}
+                                    </select>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="flex justify-between items-center gap-2 mt-4 pt-3 border-t border-gray-200">
+                        <div class="flex gap-2">
+                            <button onclick="addRegularQ()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs">+ 新增一題</button>
+                            <button onclick="resetDefaultRegularQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設題庫</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="toggleEditModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
+                            <button onclick="saveRegularQuestions()" class="px-5 py-2 bg-[#1e3a5f] hover:bg-[#2563eb] text-white font-black rounded-xl text-xs shadow">💾 儲存並同步</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        ` : ''}
+
+        ${state.showTestEditModal ? `
+            <div class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                <div class="bg-white border-2 border-cyan-600 rounded-3xl p-6 max-w-3xl w-full shadow-2xl flex flex-col max-h-[90vh]">
+                    <div class="flex justify-between items-center mb-3 pb-3 border-b border-gray-200">
+                        <div>
+                            <h3 class="text-lg font-black text-cyan-900">🧪 編輯測試題庫與偷跑罰分（共 ${tList.length} 題）</h3>
+                            <p class="text-[11px] text-gray-500">暖身測試階段使用，不影響正規題庫順序</p>
+                        </div>
+                        <button onclick="toggleTestEditModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
+                    </div>
+                    <div class="mb-3 p-3 bg-cyan-50 border border-cyan-200 rounded-xl flex items-center justify-between gap-3">
+                        <span class="text-xs font-black text-cyan-950">⚠️ 測試題預告階段（READY）提前偷按扣分：</span>
+                        <div class="flex items-center gap-1.5">
+                            <input type="number" id="test-foul-penalty-input" min="0" step="50" value="${testPenaltyVal}" class="w-24 bg-white border border-cyan-300 rounded-lg px-2.5 py-1 text-xs font-black text-red-600 text-right" />
+                            <span class="text-xs font-bold text-gray-600">分（0 表示不扣分）</span>
+                        </div>
+                    </div>
+                    <div id="edit-test-q-list" class="overflow-y-auto space-y-4 pr-2 flex-1">
+                        ${tList.map((q, idx) => `
+                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-2.5">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-xs font-black text-cyan-800">測試第 ${idx + 1} 題</span>
+                                    <button onclick="deleteTestQ(${idx})" class="text-xs text-red-600 hover:underline font-bold">刪除</button>
+                                </div>
+                                <input type="text" data-tq-idx="${idx}" data-field="question" value="${escapeHtml(q.question)}" placeholder="請輸入測試題目" class="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold text-gray-900" />
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <input type="text" data-tq-idx="${idx}" data-field="imageUrl" value="${escapeHtml(q.imageUrl || '')}" placeholder="圖片網址（選填）" class="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-[11px] text-gray-700" />
+                                    <input type="text" data-tq-idx="${idx}" data-field="audioUrl" value="${escapeHtml(q.audioUrl || '')}" placeholder="音訊網址（選填）" class="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-[11px] text-gray-700" />
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    ${['A', 'B', 'C', 'D'].map(optKey => `
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="text-xs font-black w-5 text-center ${q.correctOption === optKey ? 'text-green-600' : 'text-gray-500'}">${optKey}</span>
+                                            <input type="text" data-tq-idx="${idx}" data-opt="${optKey}" value="${escapeHtml((q.options && q.options[optKey]) || '')}" placeholder="選項 ${optKey}" class="flex-1 bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs text-gray-900" />
+                                        </div>
+                                    `).join('')}
+                                </div>
+                                <div class="flex items-center gap-2 pt-1">
+                                    <span class="text-xs font-bold text-gray-600">正確答案：</span>
+                                    <select data-tq-idx="${idx}" data-field="correctOption" class="bg-white border border-gray-300 rounded-lg px-2.5 py-1 text-xs font-black text-green-700">
+                                        ${['A', 'B', 'C', 'D'].map(k => `<option value="${k}" ${q.correctOption === k ? 'selected' : ''}>選項 ${k}</option>`).join('')}
+                                    </select>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="flex justify-between items-center gap-2 mt-4 pt-3 border-t border-gray-200">
+                        <div class="flex gap-2">
+                            <button onclick="addTestQ()" class="px-3 py-2 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-xl text-xs">+ 新增測試題</button>
+                            <button onclick="resetDefaultTestQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="toggleTestEditModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
+                            <button onclick="saveTestQuestions()" class="px-5 py-2 bg-cyan-700 hover:bg-cyan-800 text-white font-black rounded-xl text-xs shadow">💾 儲存並同步</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        ` : ''}
+
+        ${state.showBonusEditModal ? `
+            <div class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                <div class="bg-white border-2 border-amber-500 rounded-3xl p-6 max-w-3xl w-full shadow-2xl flex flex-col max-h-[90vh]">
+                    <div class="flex justify-between items-center mb-3 pb-3 border-b border-gray-200">
+                        <div>
+                            <h3 class="text-lg font-black text-amber-900">⭐ 編輯加分題庫（模式 A / B / C・共 ${bonusList.length} 題）</h3>
+                            <p class="text-[11px] text-gray-500">A：四選一投票｜B：全公司點名（自動隱藏自己）｜C：桌號/組別預測</p>
+                        </div>
+                        <button onclick="toggleBonusEditModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
+                    </div>
+                    <div id="edit-bonus-list" class="overflow-y-auto space-y-4 pr-2 flex-1">
+                        ${bonusList.map((bq, idx) => {
+                            const groupOpts = getGroupOptionsForBonusQ(bq);
+                            return `
+                            <div class="bg-amber-50/40 p-4 rounded-2xl border border-amber-200 space-y-2.5">
+                                <div class="flex flex-wrap justify-between items-center gap-2">
+                                    <span class="text-xs font-black text-amber-900">加分第 ${idx + 1} 題</span>
+                                    <div class="flex items-center gap-2">
+                                        <label class="text-[11px] font-bold text-gray-600">模式：</label>
+                                        <select data-bq-idx="${idx}" data-field="mode" onchange="changeBonusModeInline(${idx}, this.value)" class="bg-white border border-amber-300 rounded-lg px-2 py-1 text-xs font-black text-amber-900">
+                                            <option value="A" ${bq.mode === 'A' ? 'selected' : ''}>模式 A（四選一）</option>
+                                            <option value="B" ${bq.mode === 'B' ? 'selected' : ''}>模式 B（全公司點名）</option>
+                                            <option value="C" ${bq.mode === 'C' ? 'selected' : ''}>模式 C（桌號/組別）</option>
+                                        </select>
+                                        <label class="text-[11px] font-bold text-gray-600">加分：</label>
+                                        <input type="number" data-bq-idx="${idx}" data-field="bonusPoints" value="${bq.bonusPoints}" step="100" min="0" class="w-20 bg-white border border-amber-300 rounded-lg px-2 py-1 text-xs font-black text-red-600 text-right" />
+                                        <button onclick="deleteBonusQ(${idx})" class="text-xs text-red-600 hover:underline font-bold ml-1">刪除</button>
+                                    </div>
+                                </div>
+                                <input type="text" data-bq-idx="${idx}" data-field="question" value="${escapeHtml(bq.question)}" placeholder="請輸入加分題題目" class="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold text-gray-900" />
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <input type="text" data-bq-idx="${idx}" data-field="imageUrl" value="${escapeHtml(bq.imageUrl || '')}" placeholder="圖片網址（選填）" class="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-[11px] text-gray-700" />
+                                    <input type="text" data-bq-idx="${idx}" data-field="audioUrl" value="${escapeHtml(bq.audioUrl || '')}" placeholder="音訊網址（選填）" class="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-[11px] text-gray-700" />
+                                </div>
+
+                                ${bq.mode === 'A' ? `
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        ${['A', 'B', 'C', 'D'].map(optKey => `
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="text-xs font-black w-5 text-center text-amber-800">${optKey}</span>
+                                                <input type="text" data-bq-idx="${idx}" data-opt="${optKey}" value="${escapeHtml((bq.options && bq.options[optKey]) || '')}" placeholder="選項 ${optKey}" class="flex-1 bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs text-gray-900" />
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                ` : bq.mode === 'C' ? `
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-600 mb-1">自訂組別/桌號選項（以逗號分隔；留空則自動帶入名單內所有桌號）：</label>
+                                        <input type="text" data-bq-idx="${idx}" data-field="customGroups" value="${escapeHtml(bq.customGroups || '')}" placeholder="例如：第 1 桌, 第 2 桌, 第 3 桌, 第 4 桌" class="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs text-gray-900" />
+                                    </div>
+                                ` : `
+                                    <div class="text-[11px] text-amber-800 bg-amber-100/60 px-3 py-1.5 rounded-lg font-bold">
+                                        模式 B 將自動載入在職名單全部 ${mergedCompanyRoster.length} 位同仁作為選項，並於每位參賽者手機上自動隱藏自己。
+                                    </div>
+                                `}
+
+                                <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-amber-200/70">
+                                    <span class="text-[11px] font-bold text-gray-700">給分判定：</span>
+                                    <select data-bq-idx="${idx}" data-field="targetMode" onchange="changeBonusTargetModeInline(${idx}, this.value)" class="bg-white border border-gray-300 rounded-lg px-2 py-1 text-xs font-bold text-gray-800">
+                                        <option value="MAJORITY" ${bq.targetMode !== 'SPECIFIC' ? 'selected' : ''}>猜中全場最高票者得分（同票並列）</option>
+                                        <option value="SPECIFIC" ${bq.targetMode === 'SPECIFIC' ? 'selected' : ''}>猜中指定目標者得分</option>
+                                    </select>
+                                    ${bq.targetMode === 'SPECIFIC' ? `
+                                        <select data-bq-idx="${idx}" data-field="specificTarget" class="bg-white border border-amber-300 rounded-lg px-2 py-1 text-xs font-bold text-amber-900">
+                                            ${bq.mode === 'A'
+                                                ? ['A', 'B', 'C', 'D'].map(k => `<option value="${k}" ${bq.specificTarget === k ? 'selected' : ''}>指定選項 ${k}</option>`).join('')
+                                                : bq.mode === 'B'
+                                                    ? mergedCompanyRoster.map(emp => `<option value="${emp.key}" ${bq.specificTarget === emp.key ? 'selected' : ''}>${escapeHtml(emp.name)}（${escapeHtml(emp.dept)}）</option>`).join('')
+                                                    : groupOpts.map(g => `<option value="${escapeHtml(g)}" ${bq.specificTarget === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')
+                                            }
+                                        </select>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        `}).join('')}
+                    </div>
+                    <div class="flex justify-between items-center gap-2 mt-4 pt-3 border-t border-gray-200">
+                        <div class="flex gap-2">
+                            <button onclick="addBonusQ()" class="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs">+ 新增加分題</button>
+                            <button onclick="resetDefaultBonusQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="toggleBonusEditModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
+                            <button onclick="saveBonusQuestions()" class="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white font-black rounded-xl text-xs shadow">💾 儲存並同步</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        ` : ''}
+
+        ${state.showRosterModal ? `
+            <div class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                <div class="bg-white border-2 border-emerald-600 rounded-3xl p-6 max-w-3xl w-full shadow-2xl flex flex-col max-h-[90vh]">
+                    <div class="flex justify-between items-center mb-3 pb-3 border-b border-gray-200">
+                        <div>
+                            <h3 class="text-lg font-black text-emerald-900">👥 在職人員名單管理（共 ${rosterList.length} 人）</h3>
+                            <p class="text-[11px] text-gray-500">支持批次貼上（格式：部門,姓名,桌號 每行一筆）或逐筆編輯</p>
+                        </div>
+                        <button onclick="toggleRosterModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
+                    </div>
+                    <div class="mb-3 p-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2">
+                        <div class="text-xs font-black text-emerald-900">📋 批次匯入名單（可從 Excel 直接複製三欄貼上）</div>
+                        <textarea id="roster-bulk-input" rows="3" placeholder="範例：&#10;台中總公司,王大明,第 1 桌&#10;新竹辦事處,陳志豪,第 2 桌" class="w-full bg-white border border-emerald-300 rounded-xl p-2 text-xs font-mono text-gray-800"></textarea>
+                        <div class="flex justify-end gap-2">
+                            <button onclick="importBulkRoster(false)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs">追加匯入</button>
+                            <button onclick="importBulkRoster(true)" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs">覆蓋整份名單</button>
+                        </div>
+                    </div>
+                    <div id="edit-roster-list" class="overflow-y-auto space-y-2 pr-2 flex-1">
+                        ${rosterList.map((emp, idx) => `
+                            <div class="grid grid-cols-12 gap-2 items-center bg-gray-50 p-2 rounded-xl border border-gray-200">
+                                <span class="col-span-1 text-center text-xs font-black text-gray-400">${idx + 1}</span>
+                                <input type="text" data-r-idx="${idx}" data-field="dept" value="${escapeHtml(emp.dept)}" placeholder="部門" class="col-span-3 bg-white border border-gray-300 rounded-lg px-2 py-1 text-xs font-bold text-gray-800" />
+                                <input type="text" data-r-idx="${idx}" data-field="name" value="${escapeHtml(emp.name)}" placeholder="姓名" class="col-span-2 bg-white border border-gray-300 rounded-lg px-2 py-1 text-xs font-black text-gray-900" />
+                                <input type="text" data-r-idx="${idx}" data-field="group" value="${escapeHtml(emp.group || '')}" placeholder="桌號/組別" class="col-span-3 bg-white border border-gray-300 rounded-lg px-2 py-1 text-xs text-gray-700" />
+                                <label class="col-span-2 flex items-center justify-center gap-1 text-[11px] font-bold ${emp.excludeFromAwards ? 'text-amber-700' : 'text-gray-600'} cursor-pointer" title="勾選後仍可答題，但最終結算獎項時自動排除">
+                                    <input type="checkbox" data-r-idx="${idx}" data-field="excludeFromAwards" ${emp.excludeFromAwards ? 'checked' : ''} class="rounded border-gray-300 text-amber-600 focus:ring-amber-500" />
+                                    排除結算
+                                </label>
+                                <button onclick="deleteRosterRow(${idx})" class="col-span-1 text-xs text-red-600 hover:underline font-bold">刪</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="flex justify-between items-center gap-2 mt-4 pt-3 border-t border-gray-200">
+                        <div class="flex gap-2">
+                            <button onclick="addRosterRow()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs">+ 新增一人</button>
+                            <button onclick="resetDefaultRoster()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設名單</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="toggleRosterModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
+                            <button onclick="saveRosterList()" class="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-black rounded-xl text-xs shadow">💾 儲存並同步</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        ` : ''}
+
+        ${state.showRulesModal ? `
+            <div class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                <div class="bg-white border-2 border-indigo-600 rounded-3xl p-6 max-w-2xl w-full shadow-2xl flex flex-col max-h-[90vh]">
+                    <div class="flex justify-between items-center mb-3 pb-3 border-b border-gray-200">
+                        <h3 class="text-lg font-black text-indigo-900">📜 編輯遊戲規則說明</h3>
+                        <button onclick="toggleRulesModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
+                    </div>
+                    <div class="overflow-y-auto space-y-3 pr-2 flex-1 text-xs">
+                        <div>
+                            <label class="block font-black text-gray-700 mb-1">活動主標題</label>
+                            <input type="text" id="rule-title" value="${escapeHtml(rules.title)}" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2 font-bold text-gray-900" />
+                        </div>
+                        <div>
+                            <label class="block font-black text-gray-700 mb-1">正規題計分方式</label>
+                            <textarea id="rule-scoring" rows="2" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2 text-gray-900">${escapeHtml(rules.scoringRule)}</textarea>
+                        </div>
+                        <div>
+                            <label class="block font-black text-gray-700 mb-1">犯規／偷跑判定</label>
+                            <textarea id="rule-foul" rows="2" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2 text-gray-900">${escapeHtml(rules.foulRule)}</textarea>
+                        </div>
+                        <div>
+                            <label class="block font-black text-gray-700 mb-1">活動流程說明</label>
+                            <textarea id="rule-flow" rows="2" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2 text-gray-900">${escapeHtml(rules.flowRule)}</textarea>
+                        </div>
+                        <div>
+                            <label class="block font-black text-gray-700 mb-1">參賽注意事項</label>
+                            <textarea id="rule-notes" rows="2" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2 text-gray-900">${escapeHtml(rules.notes)}</textarea>
+                        </div>
+                        <hr class="border-gray-200" />
+                        <div>
+                            <label class="block font-black text-amber-800 mb-1">加分題規則標題</label>
+                            <input type="text" id="rule-bonus-title" value="${escapeHtml(rules.bonusTitle)}" class="w-full bg-amber-50/50 border border-amber-300 rounded-xl px-3 py-2 font-bold text-gray-900" />
+                        </div>
+                        <div>
+                            <label class="block font-black text-amber-800 mb-1">加分題計分說明</label>
+                            <textarea id="rule-bonus-scoring" rows="2" class="w-full bg-amber-50/50 border border-amber-300 rounded-xl px-3 py-2 text-gray-900">${escapeHtml(rules.bonusScoringRule)}</textarea>
+                        </div>
+                        <div>
+                            <label class="block font-black text-amber-800 mb-1">加分題模式 A/B/C 說明</label>
+                            <textarea id="rule-bonus-mode" rows="2" class="w-full bg-amber-50/50 border border-amber-300 rounded-xl px-3 py-2 text-gray-900">${escapeHtml(rules.bonusModeRule)}</textarea>
+                        </div>
+                        <div>
+                            <label class="block font-black text-amber-800 mb-1">加分題注意事項</label>
+                            <textarea id="rule-bonus-notes" rows="2" class="w-full bg-amber-50/50 border border-amber-300 rounded-xl px-3 py-2 text-gray-900">${escapeHtml(rules.bonusNotes)}</textarea>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center gap-2 mt-4 pt-3 border-t border-gray-200">
+                        <button onclick="resetDefaultGameRules()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設規則</button>
+                        <div class="flex gap-2">
+                            <button onclick="toggleRulesModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
+                            <button onclick="saveGameRulesModal()" class="px-5 py-2 bg-indigo-700 hover:bg-indigo-800 text-white font-black rounded-xl text-xs shadow">💾 儲存並同步</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        ` : ''}
+
+        ${state.showAwardsModal ? `
+            <div class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                <div class="bg-white border-2 border-rose-600 rounded-3xl p-6 max-w-lg w-full shadow-2xl flex flex-col max-h-[85vh]">
+                    <div class="flex justify-between items-center mb-3 pb-3 border-b border-gray-200">
+                        <div>
+                            <h3 class="text-lg font-black text-rose-900">🏆 獎項名次設定</h3>
+                            <p class="text-[11px] text-gray-500">
+                                目前大螢幕顯示：<span class="font-black ${state.displayVersion === 2 ? 'text-red-600' : 'text-[#2563eb]'}">${state.displayVersion === 2 ? '第二版（V2）' : '第一版（V1）'}</span>
+                            </p>
+                        </div>
+                        <button onclick="toggleAwardsModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 mb-3">
+                        <button
+                            type="button"
+                            onclick="switchAwardsEditVersion(1)"
+                            class="py-2 px-3 rounded-xl border-2 text-xs font-black transition ${editingVer === 1 ? 'bg-[#2563eb] border-[#1e3a5f] text-white shadow' : 'bg-white border-slate-200 text-gray-600 hover:bg-slate-50'}"
+                        >${editingVer === 1 ? '✏️ ' : ''}編輯第一版（V1）</button>
+                        <button
+                            type="button"
+                            onclick="switchAwardsEditVersion(2)"
+                            class="py-2 px-3 rounded-xl border-2 text-xs font-black transition ${editingVer === 2 ? 'bg-red-600 border-red-700 text-white shadow' : 'bg-white border-slate-200 text-gray-600 hover:bg-slate-50'}"
+                        >${editingVer === 2 ? '✏️ ' : ''}編輯第二版（V2）</button>
+                    </div>
+
+                    <div id="edit-awards-list" class="overflow-y-auto space-y-2 pr-2 flex-1">
+                        ${awardsList.map((aw, idx) => `
+                            <div class="flex items-center gap-2 ${editingVer === 2 ? 'bg-red-50/50 border-red-200' : 'bg-rose-50/50 border-rose-200'} p-2.5 rounded-xl border">
+                                <span class="text-xs font-black text-rose-800 shrink-0">第</span>
+                                <input type="number" data-aw-idx="${idx}" data-field="rank" min="1" value="${aw.rank}" class="w-16 bg-white border border-rose-300 rounded-lg px-2 py-1 text-xs font-black text-center text-gray-900" />
+                                <span class="text-xs font-black text-rose-800 shrink-0">名：</span>
+                                <input type="text" data-aw-idx="${idx}" data-field="name" value="${escapeHtml(aw.name)}" placeholder="獎項名稱（如：頭獎現金）" class="flex-1 bg-white border border-rose-300 rounded-lg px-2.5 py-1 text-xs font-bold text-gray-900" />
+                                <button onclick="deleteAwardRow(${idx})" class="text-xs text-red-600 hover:underline font-bold">刪</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="flex justify-between items-center gap-2 mt-4 pt-3 border-t border-gray-200">
+                        <div class="flex gap-2">
+                            <button onclick="addAwardRow()" class="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs">+ 新增名次</button>
+                            <button onclick="resetDefaultAwards()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原此版預設</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="toggleAwardsModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
+                            <button onclick="saveAwardsModal()" class="px-5 py-2 bg-rose-700 hover:bg-rose-800 text-white font-black rounded-xl text-xs shadow">💾 儲存並同步</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        ` : ''}
+    `;
+}
+
+export function bindModalGlobals(renderFn) {
+    window.toggleQR = (show, targetRole = 'player') => {
+        if (typeof show === 'boolean') {
+            state.showQR = show;
+        } else {
+            state.showQR = !state.showQR;
+        }
+        if (targetRole) {
+            state.qrTargetRole = targetRole;
+        }
+        renderFn();
+    };
+
+    let wifiSyncTimer = null;
+    window.updateHotelWifiField = (field, value) => {
+        if (!state.hotelWifi) state.hotelWifi = { ssid: '', password: '' };
+        state.hotelWifi[field] = value;
+        clearTimeout(wifiSyncTimer);
+        wifiSyncTimer = setTimeout(() => {
+            syncHotelWifi();
+        }, 300);
+    };
+
+    window.togglePasswordModal = (show) => {
+        state.showPasswordModal = typeof show === 'boolean' ? show : !state.showPasswordModal;
+        state.passwordChangeError = '';
+        renderFn();
+    };
+
+    window.saveNewConsolePassword = async () => {
+        const oldPwd = (document.getElementById('pwd-old')?.value || '').trim();
+        const newPwd = (document.getElementById('pwd-new')?.value || '').trim();
+        const confirmPwd = (document.getElementById('pwd-confirm')?.value || '').trim();
+        if (oldPwd !== state.consolePassword) {
+            state.passwordChangeError = '目前密碼輸入不正確！';
+            renderFn();
+            return;
+        }
+        if (newPwd.length < 4) {
+            state.passwordChangeError = '新密碼長度至少需 4 碼！';
+            renderFn();
+            return;
+        }
+        if (newPwd !== confirmPwd) {
+            state.passwordChangeError = '兩次輸入的新密碼不一致！';
+            renderFn();
+            return;
+        }
+        state.consolePassword = newPwd;
+        state.passwordChangeError = '';
+        state.showPasswordModal = false;
+        await syncConsolePassword();
+        alert('控制台密碼已更新並同步！');
+        renderFn();
+    };
+
+    window.toggleEditorHubModal = (show) => {
+        state.showEditorHubModal = typeof show === 'boolean' ? show : !state.showEditorHubModal;
+        renderFn();
+    };
+
+    window.openHubSubModal = (sub) => {
+        state.showEditorHubModal = false;
+        if (sub === 'questions') state.showEditModal = true;
+        else if (sub === 'test') state.showTestEditModal = true;
+        else if (sub === 'bonus') state.showBonusEditModal = true;
+        else if (sub === 'roster') state.showRosterModal = true;
+        else if (sub === 'rules') state.showRulesModal = true;
+        else if (sub === 'awards') {
+            state.editingAwardsVersion = state.displayVersion === 2 ? 2 : 1;
+            state.showAwardsModal = true;
+        }
+        renderFn();
+    };
+
+    // 正規題庫編輯
+    window.toggleEditModal = (show) => {
+        state.showEditModal = typeof show === 'boolean' ? show : !state.showEditModal;
+        renderFn();
+    };
+
+    function collectRegularQFromDom() {
+        const list = normalizeQuestions(state.questions);
+        document.querySelectorAll('#edit-q-list [data-q-idx]').forEach(el => {
+            const idx = parseInt(el.dataset.qIdx, 10);
+            if (!list[idx]) return;
+            if (el.dataset.opt) {
+                list[idx].options[el.dataset.opt] = el.value;
+            } else if (el.dataset.field) {
+                list[idx][el.dataset.field] = el.value;
+            }
+        });
+        state.questions = list;
+        return list;
+    }
+
+    window.addRegularQ = () => {
+        const list = collectRegularQFromDom();
+        list.push({
+            id: Date.now(),
+            question: "新題目內容",
+            imageUrl: "",
+            audioUrl: "",
+            options: { A: "選項 A", B: "選項 B", C: "選項 C", D: "選項 D" },
+            correctOption: "A"
+        });
+        state.questions = list;
+        renderFn();
+    };
+
+    window.deleteRegularQ = (idx) => {
+        const list = collectRegularQFromDom();
+        if (list.length <= 1) { alert('至少需保留 1 題！'); return; }
+        list.splice(idx, 1);
+        state.questions = list;
+        renderFn();
+    };
+
+    window.moveRegularQ = (idx, dir) => {
+        const list = collectRegularQFromDom();
+        const target = idx + dir;
+        if (target < 0 || target >= list.length) return;
+        [list[idx], list[target]] = [list[target], list[idx]];
+        state.questions = list;
+        renderFn();
+    };
+
+    window.resetDefaultRegularQ = () => {
+        if (!confirm('確定要還原為預設正規題庫嗎？')) return;
+        state.questions = defaultQuestions.slice();
+        renderFn();
+    };
+
+    window.saveRegularQuestions = async () => {
+        const list = normalizeQuestions(collectRegularQFromDom());
+        state.questions = list;
+        state.activeQuestions = null;
+        state.showEditModal = false;
+        await syncQuestions(false);
+        renderFn();
+    };
+
+    // 測試題庫編輯
+    window.toggleTestEditModal = (show) => {
+        state.showTestEditModal = typeof show === 'boolean' ? show : !state.showTestEditModal;
+        renderFn();
+    };
+
+    function collectTestQFromDom() {
+        const list = normalizeQuestions(state.testQuestions, defaultTestQuestions);
+        document.querySelectorAll('#edit-test-q-list [data-tq-idx]').forEach(el => {
+            const idx = parseInt(el.dataset.tqIdx, 10);
+            if (!list[idx]) return;
+            if (el.dataset.opt) {
+                list[idx].options[el.dataset.opt] = el.value;
+            } else if (el.dataset.field) {
+                list[idx][el.dataset.field] = el.value;
+            }
+        });
+        const penaltyEl = document.getElementById('test-foul-penalty-input');
+        if (penaltyEl) {
+            state.testFoulPenalty = normalizeTestFoulPenalty(penaltyEl.value);
+        }
+        state.testQuestions = list;
+        return list;
+    }
+
+    window.addTestQ = () => {
+        const list = collectTestQFromDom();
+        list.push({
+            id: Date.now(),
+            question: "【新測試題】請選出正確選項",
+            imageUrl: "",
+            audioUrl: "",
+            options: { A: "選項 A", B: "選項 B", C: "選項 C", D: "選項 D" },
+            correctOption: "A"
+        });
+        state.testQuestions = list;
+        renderFn();
+    };
+
+    window.deleteTestQ = (idx) => {
+        const list = collectTestQFromDom();
+        if (list.length <= 1) { alert('至少需保留 1 題測試題！'); return; }
+        list.splice(idx, 1);
+        state.testQuestions = list;
+        renderFn();
+    };
+
+    window.resetDefaultTestQ = () => {
+        if (!confirm('確定要還原為預設測試題庫嗎？')) return;
+        state.testQuestions = defaultTestQuestions.slice();
+        renderFn();
+    };
+
+    window.saveTestQuestions = async () => {
+        const list = normalizeQuestions(collectTestQFromDom(), defaultTestQuestions);
+        state.testQuestions = list;
+        state.showTestEditModal = false;
+        await syncQuestions('TEST');
+        renderFn();
+    };
+
+    // 加分題庫編輯
+    window.toggleBonusEditModal = (show) => {
+        state.showBonusEditModal = typeof show === 'boolean' ? show : !state.showBonusEditModal;
+        renderFn();
+    };
+
+    function collectBonusQFromDom() {
+        const list = normalizeBonusQuestions(state.bonusQuestions);
+        document.querySelectorAll('#edit-bonus-list [data-bq-idx]').forEach(el => {
+            const idx = parseInt(el.dataset.bqIdx, 10);
+            if (!list[idx]) return;
+            if (el.dataset.opt) {
+                list[idx].options[el.dataset.opt] = el.value;
+            } else if (el.dataset.field) {
+                if (el.dataset.field === 'bonusPoints') {
+                    list[idx].bonusPoints = Math.max(0, parseInt(el.value, 10) || 0);
+                } else {
+                    list[idx][el.dataset.field] = el.value;
+                }
+            }
+        });
+        state.bonusQuestions = list;
+        return list;
+    }
+
+    window.changeBonusModeInline = (idx, nextMode) => {
+        const list = collectBonusQFromDom();
+        if (list[idx]) {
+            list[idx].mode = nextMode;
+            list[idx].specificTarget = '';
+        }
+        renderFn();
+    };
+
+    window.changeBonusTargetModeInline = (idx, nextTargetMode) => {
+        const list = collectBonusQFromDom();
+        if (list[idx]) {
+            list[idx].targetMode = nextTargetMode;
+        }
+        renderFn();
+    };
+
+    window.addBonusQ = () => {
+        const list = collectBonusQFromDom();
+        list.push({
+            id: Date.now(),
+            mode: "A",
+            question: "【新加分題】請投下你神聖的一票！",
+            imageUrl: "",
+            audioUrl: "",
+            bonusPoints: DEFAULT_BONUS_POINTS,
+            options: { A: "選項 A", B: "選項 B", C: "選項 C", D: "選項 D" },
+            targetMode: "MAJORITY",
+            specificTarget: "",
+            customGroups: ""
+        });
+        state.bonusQuestions = list;
+        renderFn();
+    };
+
+    window.deleteBonusQ = (idx) => {
+        const list = collectBonusQFromDom();
+        if (list.length <= 1) { alert('至少需保留 1 題加分題！'); return; }
+        list.splice(idx, 1);
+        state.bonusQuestions = list;
+        renderFn();
+    };
+
+    window.resetDefaultBonusQ = () => {
+        if (!confirm('確定要還原為預設加分題庫嗎？')) return;
+        state.bonusQuestions = defaultBonusQuestions.slice();
+        renderFn();
+    };
+
+    window.saveBonusQuestions = async () => {
+        const list = normalizeBonusQuestions(collectBonusQFromDom());
+        state.bonusQuestions = list;
+        state.showBonusEditModal = false;
+        await syncQuestions('BONUS');
+        renderFn();
+    };
+
+    // 名單編輯
+    window.toggleRosterModal = (show) => {
+        state.showRosterModal = typeof show === 'boolean' ? show : !state.showRosterModal;
+        renderFn();
+    };
+
+    function collectRosterFromDom() {
+        const list = normalizeRoster(state.roster);
+        document.querySelectorAll('#edit-roster-list [data-r-idx]').forEach(el => {
+            const idx = parseInt(el.dataset.rIdx, 10);
+            if (!list[idx]) return;
+            const field = el.dataset.field;
+            list[idx][field] = (el.type === 'checkbox') ? Boolean(el.checked) : el.value;
+        });
+        state.roster = list;
+        return list;
+    }
+
+    window.importBulkRoster = (overwrite) => {
+        const raw = (document.getElementById('roster-bulk-input')?.value || '').trim();
+        if (!raw) { alert('請先貼上名單內容！'); return; }
+        const parsed = raw.split(/\r?\n/).map((line, i) => {
+            const parts = line.split(/[\t,，]+/).map(s => s.trim());
+            if (parts.length === 1 && parts[0]) {
+                return { id: `emp_${Date.now()}_${i}`, dept: '未填寫', name: parts[0], group: '' };
+            }
+            const dept = parts[0] || '未填寫';
+            const name = parts[1] || '';
+            const group = parts[2] || '';
+            if (!name) return null;
+            return { id: buildIdentityKey(name, dept), dept, name, group };
+        }).filter(Boolean);
+
+        if (parsed.length === 0) { alert('未能解析出有效姓名，請檢查格式！'); return; }
+        const current = overwrite ? [] : collectRosterFromDom();
+        state.roster = normalizeRoster([...current, ...parsed]);
+        renderFn();
+    };
+
+    window.addRosterRow = () => {
+        const list = collectRosterFromDom();
+        list.push({ id: `emp_${Date.now()}`, dept: "台中總公司", name: "", group: "第 1 桌", excludeFromAwards: false });
+        state.roster = list;
+        renderFn();
+    };
+
+    window.deleteRosterRow = (idx) => {
+        const list = collectRosterFromDom();
+        list.splice(idx, 1);
+        state.roster = list;
+        renderFn();
+    };
+
+    window.resetDefaultRoster = () => {
+        if (!confirm('確定要還原為預設範例名單嗎？')) return;
+        state.roster = defaultRoster.slice();
+        renderFn();
+    };
+
+    window.saveRosterList = async () => {
+        const list = normalizeRoster(collectRosterFromDom());
+        state.roster = list;
+        state.showRosterModal = false;
+        await syncRoster();
+        renderFn();
+    };
+
+    // 遊戲規則編輯
+    window.toggleRulesModal = (show) => {
+        state.showRulesModal = typeof show === 'boolean' ? show : !state.showRulesModal;
+        renderFn();
+    };
+
+    window.resetDefaultGameRules = () => {
+        if (!confirm('確定要還原為預設遊戲規則嗎？')) return;
+        state.gameRules = { ...defaultGameRules };
+        renderFn();
+    };
+
+    window.saveGameRulesModal = async () => {
+        state.gameRules = normalizeGameRules({
+            title: document.getElementById('rule-title')?.value,
+            scoringRule: document.getElementById('rule-scoring')?.value,
+            foulRule: document.getElementById('rule-foul')?.value,
+            flowRule: document.getElementById('rule-flow')?.value,
+            notes: document.getElementById('rule-notes')?.value,
+            bonusTitle: document.getElementById('rule-bonus-title')?.value,
+            bonusScoringRule: document.getElementById('rule-bonus-scoring')?.value,
+            bonusModeRule: document.getElementById('rule-bonus-mode')?.value,
+            bonusNotes: document.getElementById('rule-bonus-notes')?.value
+        });
+        state.showRulesModal = false;
+        await syncGameRules();
+        renderFn();
+    };
+
+    // 獎項名次編輯（支援 V1 / V2 分開編輯）
+    window.toggleAwardsModal = (show) => {
+        const nextShow = typeof show === 'boolean' ? show : !state.showAwardsModal;
+        if (nextShow) {
+            state.editingAwardsVersion = state.displayVersion === 2 ? 2 : 1;
+        }
+        state.showAwardsModal = nextShow;
+        renderFn();
+    };
+
+    function collectAwardsFromDom() {
+        const ver = state.editingAwardsVersion === 2 ? 2 : 1;
+        const baseList = ver === 2
+            ? normalizeAwards(state.awardsV2, defaultAwardsV2)
+            : normalizeAwards(state.awardsV1, defaultAwards);
+
+        document.querySelectorAll('#edit-awards-list [data-aw-idx]').forEach(el => {
+            const idx = parseInt(el.dataset.awIdx, 10);
+            if (!baseList[idx]) return;
+            if (el.dataset.field === 'rank') {
+                baseList[idx].rank = Math.max(1, parseInt(el.value, 10) || 1);
+            } else {
+                baseList[idx].name = el.value;
+            }
+        });
+
+        if (ver === 2) {
+            state.awardsV2 = baseList;
+        } else {
+            state.awardsV1 = baseList;
+        }
+        return baseList;
+    }
+
+    window.switchAwardsEditVersion = (nextVer) => {
+        collectAwardsFromDom(); // 切換分頁前先保留當前輸入內容
+        state.editingAwardsVersion = nextVer === 2 ? 2 : 1;
+        renderFn();
+    };
+
+    window.addAwardRow = () => {
+        const list = collectAwardsFromDom();
+        list.push({ rank: list.length + 1, name: "幸運獎" });
+        if (state.editingAwardsVersion === 2) state.awardsV2 = list;
+        else state.awardsV1 = list;
+        renderFn();
+    };
+
+    window.deleteAwardRow = (idx) => {
+        const list = collectAwardsFromDom();
+        list.splice(idx, 1);
+        if (state.editingAwardsVersion === 2) state.awardsV2 = list;
+        else state.awardsV1 = list;
+        renderFn();
+    };
+
+    window.resetDefaultAwards = () => {
+        const ver = state.editingAwardsVersion === 2 ? 2 : 1;
+        if (!confirm(`確定要還原「第 ${ver === 2 ? '二' : '一'} 版（V${ver}）」為預設獎項嗎？`)) return;
+        if (ver === 2) {
+            state.awardsV2 = defaultAwardsV2.slice();
+        } else {
+            state.awardsV1 = defaultAwards.slice();
+        }
+        renderFn();
+    };
+
+    window.saveAwardsModal = async () => {
+        collectAwardsFromDom();
+        state.showAwardsModal = false;
+        await syncAwards();
+        renderFn();
+    };
+}

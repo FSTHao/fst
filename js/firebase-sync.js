@@ -1,0 +1,1315 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { getDatabase, ref, set, onValue, get, update, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+import {
+    firebaseConfig,
+    DEFAULT_BONUS_POINTS,
+    ZOOM_STEP,
+    defaultTestQuestions,
+    defaultAwards,
+    defaultAwardsV2,
+    normalizeTestFoulPenalty,
+    normalizeZoomScale,
+    normalizeHiddenSections,
+    normalizeOptionShuffleRounds,
+    normalizeRoster,
+    normalizeGameRules,
+    normalizeAwards,
+    normalizeQuestions,
+    normalizeBonusQuestions,
+    buildActiveQuestions,
+    buildIdentityKey,
+    calculateQuestionScore,
+    savedProfileKey,
+    state
+} from "./config-state.js";
+
+let db = null;
+let roomRef = null;
+let playerRef = null;
+let renderCallback = () => {};
+let lastSyncedPresenceAt = 0;
+
+const DEVICE_ID_STORAGE_KEY = 'fst_尾牙_device_id_v1';
+
+function getOrCreateDeviceId() {
+    try {
+        let devId = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+        if (!devId) {
+            devId = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+            localStorage.setItem(DEVICE_ID_STORAGE_KEY, devId);
+        }
+        return devId;
+    } catch (e) {
+        return 'dev_fallback_' + Math.random().toString(36).slice(2, 10);
+    }
+}
+
+export function setRenderCallback(fn) {
+    renderCallback = fn;
+}
+
+export function getCurrentRegularList() {
+    if (Array.isArray(state.activeQuestions) && state.activeQuestions.length > 0) {
+        return normalizeQuestions(state.activeQuestions);
+    }
+    return normalizeQuestions(state.questions);
+}
+
+export function getCurrentTestList() {
+    return normalizeQuestions(state.testQuestions, defaultTestQuestions);
+}
+
+export function getCurrentBonusList() {
+    return normalizeBonusQuestions(state.bonusQuestions);
+}
+
+export function getAwardForRank(rankNumber) {
+    const awards = Array.isArray(state.awards) ? state.awards : [];
+    const found = awards.find(a => Number(a.rank) === Number(rankNumber));
+    return found ? found.name : "";
+}
+
+export function getMergedCompanyRoster() {
+    const map = new Map();
+    normalizeRoster(state.roster).forEach(emp => {
+        const key = buildIdentityKey(emp.name, emp.dept, emp.id);
+        map.set(key, {
+            key,
+            id: emp.id,
+            name: emp.name,
+            dept: emp.dept || '未填寫',
+            group: emp.group || ''
+        });
+    });
+    Object.entries(state.players || {}).forEach(([pkey, p]) => {
+        if (!p || !p.name) return;
+        const key = p.identityKey || pkey;
+        if (!map.has(key)) {
+            map.set(key, {
+                key,
+                id: p.rosterId || key,
+                name: p.name,
+                dept: p.dept || '未填寫',
+                group: p.group || ''
+            });
+        }
+    });
+    return Array.from(map.values());
+}
+
+export function getGroupOptionsForBonusQ(bonusQ) {
+    const set = new Set();
+    if (bonusQ && bonusQ.customGroups) {
+        bonusQ.customGroups.split(/[,，、\n]+/).map(s => s.trim()).filter(Boolean).forEach(g => set.add(g));
+    }
+    getMergedCompanyRoster().forEach(emp => {
+        if (emp.group && emp.group.trim()) set.add(emp.group.trim());
+    });
+    if (set.size === 0) {
+        ['第 1 桌', '第 2 桌', '第 3 桌', '第 4 桌'].forEach(g => set.add(g));
+    }
+    return Array.from(set);
+}
+
+export function getBonusCandidates(bonusQ) {
+    const mode = (bonusQ && bonusQ.mode) || 'A';
+    if (mode === 'A') {
+        const opts = (bonusQ && bonusQ.options) || { A: '選項 A', B: '選項 B', C: '選項 C', D: '選項 D' };
+        return ['A', 'B', 'C', 'D'].map(k => ({
+            value: k,
+            label: `${k}. ${opts[k] || `選項 ${k}`}`,
+            shortLabel: `選項 ${k}`,
+            sub: ''
+        }));
+    }
+    if (mode === 'B') {
+        return getMergedCompanyRoster().map(emp => ({
+            value: emp.key,
+            label: `${emp.name}（${emp.dept}${emp.group ? '・' + emp.group : ''}）`,
+            shortLabel: emp.name,
+            sub: `${emp.dept}${emp.group ? '・' + emp.group : ''}`,
+            dept: emp.dept,
+            group: emp.group
+        }));
+    }
+    return getGroupOptionsForBonusQ(bonusQ).map(grp => ({
+        value: grp,
+        label: grp,
+        shortLabel: grp,
+        sub: '組別 / 桌號'
+    }));
+}
+
+export function playSound(type) {
+    if (!state.soundEnabled) return;
+    try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        if (type === 'go') {
+            osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+            gain.gain.setValueAtTime(0.3, ctx.currentTime);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.15);
+        } else if (type === 'foul') {
+            osc.frequency.setValueAtTime(150, ctx.currentTime);
+            gain.gain.setValueAtTime(0.3, ctx.currentTime);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.3);
+        } else if (type === 'correct') {
+            osc.frequency.setValueAtTime(880, ctx.currentTime);
+            gain.gain.setValueAtTime(0.25, ctx.currentTime);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.2);
+        } else {
+            osc.frequency.setValueAtTime(440, ctx.currentTime);
+            gain.gain.setValueAtTime(0.2, ctx.currentTime);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.1);
+        }
+    } catch (e) {}
+}
+
+function hasOpenModal() {
+    return Boolean(
+        state.showEditorHubModal ||
+        state.showEditModal ||
+        state.showTestEditModal ||
+        state.showBonusEditModal ||
+        state.showRosterModal ||
+        state.showRulesModal ||
+        state.showAwardsModal ||
+        state.showPasswordModal
+    );
+}
+
+export async function applyHostFullscreenState(forceEnter = null) {
+    if (state.role !== 'host') return;
+    const currentlyFs = Boolean(document.fullscreenElement);
+    const wantFs = typeof forceEnter === 'boolean' ? forceEnter : !currentlyFs;
+    try {
+        if (wantFs && !currentlyFs && document.documentElement.requestFullscreen) {
+            await document.documentElement.requestFullscreen();
+            state.hostFullscreenPending = false;
+            state.isHostFullscreen = Boolean(document.fullscreenElement);
+        } else if (!wantFs && currentlyFs && document.exitFullscreen) {
+            await document.exitFullscreen();
+            state.hostFullscreenPending = false;
+            state.isHostFullscreen = Boolean(document.fullscreenElement);
+        } else {
+            state.isHostFullscreen = currentlyFs;
+            state.hostFullscreenPending = false;
+        }
+    } catch (e) {
+        state.hostFullscreenPending = false;
+    }
+    renderCallback();
+}
+
+document.addEventListener('fullscreenchange', () => {
+    if (state.role !== 'host') return;
+    state.isHostFullscreen = Boolean(document.fullscreenElement);
+    state.hostFullscreenPending = false;
+    if (!hasOpenModal()) renderCallback();
+});
+
+export async function syncOnlinePresenceIfJoined() {
+    if (state.role !== 'player' || !state.isJoined || !state.userProfile.identityKey || !db || !roomRef) return true;
+    const myDeviceId = getOrCreateDeviceId();
+    try {
+        const targetPlayerRef = ref(db, `rooms/${state.roomCode}/players/${state.userProfile.identityKey}`);
+        const snap = await get(targetPlayerRef);
+        if (snap.exists()) {
+            const existing = snap.val() || {};
+            if (existing.deviceId && existing.deviceId !== myDeviceId) {
+                return false;
+            }
+        }
+
+        lastSyncedPresenceAt = Date.now();
+        playerRef = targetPlayerRef;
+        await set(playerRef, {
+            identityKey: state.userProfile.identityKey,
+            rosterId: state.userProfile.rosterId || '',
+            name: state.userProfile.name,
+            dept: state.userProfile.dept || '未填寫',
+            group: state.userProfile.group || '',
+            isGuest: Boolean(state.userProfile.isGuest),
+            excludeFromAwards: Boolean(state.userProfile.excludeFromAwards),
+            deviceId: myDeviceId,
+            joinedAt: serverTimestamp()
+        });
+        onDisconnect(playerRef).remove();
+        return true;
+    } catch (e) {
+        console.error("同步在線狀態失敗:", e);
+        return false;
+    }
+}
+
+function forcePlayerBackToLogin() {
+    try { localStorage.removeItem(savedProfileKey); } catch (e) {}
+    playerRef = null;
+    state.isJoined = false;
+    state.userProfile = { identityKey: '', rosterId: '', name: '', dept: '', group: '' };
+    state.loginSelectedDept = '';
+    state.loginSelectedEmpId = '';
+    state.myChoice = null;
+    state.myBuzzTime = null;
+    state.myScoreEarned = 0;
+    state.myPenaltyDeducted = 0;
+    state.isFouled = false;
+    state.pendingVoteValue = '';
+}
+
+export function initFirebaseRoom() {
+    try {
+        const app = initializeApp(firebaseConfig);
+        db = getDatabase(app);
+        roomRef = ref(db, 'rooms/' + state.roomCode);
+
+        onValue(roomRef, (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                const oldQIndex = state.currentQIndex;
+                const oldStatus = state.status;
+                const oldPhase = state.gamePhase;
+
+                if (typeof data.consolePassword === 'string' && data.consolePassword.length > 0) {
+                    state.consolePassword = data.consolePassword;
+                }
+                state.gamePhase = data.gamePhase || 'LOBBY';
+                if ((data.gameRules || data.gameSpec) && !state.showRulesModal) {
+                    state.gameRules = normalizeGameRules(data.gameRules || data.gameSpec);
+                }
+                if (data.displayVersion === 1 || data.displayVersion === 2) {
+                    state.displayVersion = data.displayVersion;
+                }
+                if (!state.showAwardsModal) {
+                    if (Array.isArray(data.awardsV1)) {
+                        state.awardsV1 = normalizeAwards(data.awardsV1, defaultAwards);
+                    }
+                    if (Array.isArray(data.awardsV2)) {
+                        state.awardsV2 = normalizeAwards(data.awardsV2, defaultAwardsV2);
+                    }
+                    if (state.displayVersion === 2 && Array.isArray(data.awardsV2)) {
+                        state.awards = state.awardsV2.slice();
+                    } else if (state.displayVersion === 1 && Array.isArray(data.awardsV1)) {
+                        state.awards = state.awardsV1.slice();
+                    } else if (Array.isArray(data.awards)) {
+                        state.awards = normalizeAwards(data.awards, defaultAwards);
+                    }
+                }
+                if (Array.isArray(data.roster) && !state.showRosterModal) {
+                    state.roster = normalizeRoster(data.roster);
+                }
+                state.status = data.status || 'IDLE';
+                state.currentQIndex = data.currentQIndex || 0;
+                state.startTime = data.startTime || 0;
+                state.buzzes = data.buzzes || [];
+                state.votes = data.votes || {};
+                state.bonusRevealedResult = data.bonusRevealedResult || null;
+                state.players = data.players || {};
+                state.scores = data.scores || {};
+                state.shuffleQuestions = Boolean(data.shuffleQuestions);
+                state.shuffleOptions = Boolean(data.shuffleOptions);
+                state.optionShuffleRounds = normalizeOptionShuffleRounds(data.optionShuffleRounds);
+                state.optionShuffleSeed = Number(data.optionShuffleSeed) || 0;
+                state.hiddenSections = normalizeHiddenSections(data.hiddenSections);
+                state.formZoomScale = normalizeZoomScale(data.formZoomScale);
+                state.questionEnlarged = Boolean(data.questionEnlarged);
+                state.showAwardsOnHost = Boolean(data.showAwardsOnHost);
+                state.testFoulPenalty = normalizeTestFoulPenalty(data.testFoulPenalty);
+
+                if (data.hotelWifi && typeof data.hotelWifi === 'object') {
+                    const activeId = document.activeElement ? document.activeElement.id : '';
+                    if (activeId !== 'qr-wifi-ssid' && activeId !== 'qr-wifi-pwd') {
+                        state.hotelWifi = {
+                            ssid: String(data.hotelWifi.ssid || ''),
+                            password: String(data.hotelWifi.password || '')
+                        };
+                    }
+                }
+
+                state.activeQuestions = Array.isArray(data.activeQuestions) && data.activeQuestions.length > 0
+                    ? normalizeQuestions(data.activeQuestions)
+                    : null;
+
+                if (data.questions && !state.showEditModal) {
+                    state.questions = normalizeQuestions(data.questions);
+                }
+                if (data.testQuestions && !state.showTestEditModal) {
+                    state.testQuestions = normalizeQuestions(data.testQuestions, defaultTestQuestions);
+                }
+                if (data.bonusQuestions && !state.showBonusEditModal) {
+                    state.bonusQuestions = normalizeBonusQuestions(data.bonusQuestions);
+                }
+
+                if (state.role === 'player' && state.isJoined && state.userProfile && state.userProfile.identityKey) {
+                    const idKey = state.userProfile.identityKey;
+                    const playerEntry = state.players ? state.players[idKey] : null;
+                    const myDeviceId = getOrCreateDeviceId();
+                    const withinGracePeriod = (Date.now() - lastSyncedPresenceAt) < 1500;
+                    const kickedOrTakenOver = !playerEntry || (playerEntry.deviceId && playerEntry.deviceId !== myDeviceId);
+                    if (kickedOrTakenOver && !withinGracePeriod) {
+                        forcePlayerBackToLogin();
+                    }
+                }
+
+                if (oldQIndex !== state.currentQIndex || oldPhase !== state.gamePhase || (oldStatus !== 'IDLE' && oldStatus !== 'RULES' && (state.status === 'IDLE' || state.status === 'RULES'))) {
+                    state.myChoice = null;
+                    state.myBuzzTime = null;
+                    state.myScoreEarned = 0;
+                    state.myPenaltyDeducted = 0;
+                    state.isFouled = false;
+                    state.pendingVoteValue = '';
+                    state.pendingBonusWinners = [];
+                    state.voteSearch = '';
+                    state.voteDeptFilter = 'ALL';
+                }
+
+                if (!hasOpenModal()) renderCallback();
+            } else {
+                state.players = {};
+                state.buzzes = [];
+                state.votes = {};
+                state.scores = {};
+                if (state.role === 'player' && state.isJoined && (Date.now() - lastSyncedPresenceAt) >= 1500) {
+                    forcePlayerBackToLogin();
+                }
+                if (!hasOpenModal()) renderCallback();
+            }
+        });
+    } catch (e) {
+        console.error("Firebase 初始化失敗:", e);
+    }
+}
+
+export async function setDisplayVersion(ver) {
+    const nextVer = ver === 2 ? 2 : 1;
+    const isSameVersionOpen = state.showAwardsOnHost && state.displayVersion === nextVer;
+    const nextShow = !isSameVersionOpen;
+
+    state.displayVersion = nextVer;
+    state.awards = nextVer === 2
+        ? normalizeAwards(state.awardsV2, defaultAwardsV2)
+        : normalizeAwards(state.awardsV1, defaultAwards);
+    state.showAwardsOnHost = nextShow;
+
+    if (db && roomRef) {
+        try {
+            await update(roomRef, {
+                displayVersion: nextVer,
+                awards: state.awards,
+                showAwardsOnHost: nextShow
+            });
+        } catch (e) {
+            console.error("切換獎項顯示狀態失敗:", e);
+        }
+    }
+    renderCallback();
+}
+
+export async function setTestFoulPenalty(val) {
+    const normalized = normalizeTestFoulPenalty(val);
+    state.testFoulPenalty = normalized;
+    if (db && roomRef) {
+        try {
+            await update(roomRef, { testFoulPenalty: normalized });
+        } catch (e) {
+            console.error("同步測試題偷跑扣分設定失敗:", e);
+        }
+    }
+    renderCallback();
+}
+
+export async function setFormZoomScale(nextScale) {
+    const normalized = normalizeZoomScale(nextScale);
+    state.formZoomScale = normalized;
+    if (db && roomRef) {
+        try {
+            await update(roomRef, { formZoomScale: normalized });
+        } catch (e) {
+            console.error("同步表單縮放比例失敗:", e);
+        }
+    }
+    renderCallback();
+}
+
+export async function stepFormZoomScale(delta) {
+    await setFormZoomScale(normalizeZoomScale(state.formZoomScale) + delta * ZOOM_STEP);
+}
+
+export async function toggleSectionVisibility(secKey) {
+    if (!['question', 'totalRank', 'players', 'roundRank'].includes(secKey)) return;
+    const current = normalizeHiddenSections(state.hiddenSections);
+    const updated = { ...current, [secKey]: !current[secKey] };
+    state.hiddenSections = updated;
+    if (db && roomRef) {
+        try { await update(roomRef, { hiddenSections: updated }); } catch (e) {}
+    }
+    renderCallback();
+}
+
+export async function showAllSections() {
+    const updated = { question: false, totalRank: false, players: false, roundRank: false };
+    state.hiddenSections = updated;
+    if (db && roomRef) {
+        try { await update(roomRef, { hiddenSections: updated }); } catch (e) {}
+    }
+    renderCallback();
+}
+
+export async function toggleQuestionEnlarged(forceVal) {
+    const nextVal = typeof forceVal === 'boolean' ? forceVal : !state.questionEnlarged;
+    state.questionEnlarged = nextVal;
+    if (db && roomRef) {
+        try { await update(roomRef, { questionEnlarged: nextVal }); } catch (e) {}
+    }
+    renderCallback();
+}
+
+export async function toggleHostAwardsDisplay(forceVal) {
+    const nextVal = typeof forceVal === 'boolean' ? forceVal : !state.showAwardsOnHost;
+    state.showAwardsOnHost = nextVal;
+    if (db && roomRef) {
+        try { await update(roomRef, { showAwardsOnHost: nextVal }); } catch (e) {}
+    }
+    renderCallback();
+}
+
+export async function triggerFullscreenFromConsole() {
+    // 保留相容函式名稱，避免舊事件呼叫報錯
+}
+
+
+export async function confirmGuestLogin() {
+    const company = String(state.guestCompany || '').trim();
+    const name = String(state.guestName || '').trim();
+    if (!company) { alert('請先填寫您的「公司 / 單位」！'); return; }
+    if (!name) { alert('請先填寫您的「姓名」！'); return; }
+
+    const deptLabel = `來賓・${company}`;
+    const guestId = `guest_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const identityKey = `guest_${guestId}`;
+
+    state.userProfile = {
+        identityKey,
+        rosterId: guestId,
+        name,
+        dept: deptLabel,
+        group: '來賓',
+        isGuest: true,
+        excludeFromAwards: true
+    };
+    state.isJoined = true;
+    state.guestLoginExpanded = false;
+
+    const syncedOk = await syncOnlinePresenceIfJoined(true);
+    if (!syncedOk) {
+        state.isJoined = false;
+        alert('連線同步失敗，請檢查網路後再試一次！');
+        renderCallback();
+        return;
+    }
+
+    try { localStorage.setItem(savedProfileKey, JSON.stringify(state.userProfile)); } catch (e) {}
+    renderCallback();
+}
+
+export async function confirmDropdownLogin() {
+    const rosterList = normalizeRoster(state.roster);
+    if (!state.loginSelectedDept) { alert('請先選擇您的「部門」！'); return; }
+    if (!state.loginSelectedEmpId) { alert('請先選擇您的「姓名」！'); return; }
+    const emp = rosterList.find(r => r.id === state.loginSelectedEmpId);
+    if (!emp) { alert('找不到該人員資料，請重新選擇！'); return; }
+
+    const identityKey = buildIdentityKey(emp.name, emp.dept, emp.id);
+    const myDeviceId = getOrCreateDeviceId();
+
+    if (db && roomRef) {
+        const targetPlayerRef = ref(db, `rooms/${state.roomCode}/players/${identityKey}`);
+        const snap = await get(targetPlayerRef);
+        if (snap.exists()) {
+            const existing = snap.val() || {};
+            if (existing.deviceId && existing.deviceId !== myDeviceId) {
+                alert(`「${emp.name}」目前已在其他裝置登入，無法重複登入！`);
+                return;
+            }
+        }
+    }
+
+    state.userProfile = {
+        identityKey,
+        rosterId: emp.id,
+        name: emp.name,
+        dept: emp.dept || '未填寫',
+        group: emp.group || ''
+    };
+    state.isJoined = true;
+
+    const syncedOk = await syncOnlinePresenceIfJoined();
+    if (!syncedOk) {
+        forcePlayerBackToLogin();
+        alert(`「${emp.name}」目前已在其他裝置登入，無法重複登入！`);
+        renderCallback();
+        return;
+    }
+
+    try { localStorage.setItem(savedProfileKey, JSON.stringify(state.userProfile)); } catch (e) {}
+    renderCallback();
+}
+
+export async function resetPlayerData() {
+    if (db && roomRef && playerRef) {
+        try { await remove(playerRef); } catch (e) {}
+    }
+    try { localStorage.removeItem(savedProfileKey); } catch (e) {}
+    playerRef = null;
+    state.isJoined = false;
+    state.loginSelectedDept = '';
+    state.loginSelectedEmpId = '';
+    state.myChoice = null;
+    state.myBuzzTime = null;
+    state.myScoreEarned = 0;
+    state.myPenaltyDeducted = 0;
+    state.isFouled = false;
+    state.pendingVoteValue = '';
+    renderCallback();
+}
+
+export async function kickPlayer(targetIdentityKey, playerName) {
+    if (!targetIdentityKey) return;
+    if (!confirm(`確定要將「${playerName || '此人員'}」移出目前在線名單嗎？（已累積總積分將保留）`)) return;
+    if (db && roomRef) {
+        try {
+            await remove(ref(db, `rooms/${state.roomCode}/players/${targetIdentityKey}`));
+            const snap = await get(roomRef);
+            const data = snap.val() || {};
+            if (Array.isArray(data.buzzes)) {
+                const filteredBuzzes = data.buzzes.filter(b => b.identityKey !== targetIdentityKey);
+                await update(roomRef, { buzzes: filteredBuzzes.length > 0 ? filteredBuzzes : null });
+            }
+        } catch (e) {
+            console.error("踢除人員失敗:", e);
+        }
+    }
+}
+
+export async function playerSelectOption(optionKey) {
+    if (!state.isJoined || state.myChoice !== null || state.isFouled) return;
+    if (state.gamePhase !== 'PLAYING' && state.gamePhase !== 'TEST') return;
+
+    const now = Date.now();
+    const isTest = state.gamePhase === 'TEST';
+    const qList = isTest ? getCurrentTestList() : getCurrentRegularList();
+    const currentQ = qList[state.currentQIndex] || qList[0];
+    const idKey = state.userProfile.identityKey;
+
+    if (db && roomRef) {
+        const snap = await get(roomRef);
+        const data = snap.val() || {};
+        if (data.gamePhase !== 'PLAYING' && data.gamePhase !== 'TEST') return;
+        const isTestRemote = data.gamePhase === 'TEST';
+        const buzzes = data.buzzes || [];
+        const scores = data.scores || {};
+        if (buzzes.some(b => b.identityKey === idKey)) return;
+
+        if (data.status === 'READY') {
+            const penalty = isTestRemote ? normalizeTestFoulPenalty(data.testFoulPenalty) : 0;
+            state.isFouled = true;
+            state.myChoice = optionKey;
+            state.myScoreEarned = penalty > 0 ? -penalty : 0;
+            state.myPenaltyDeducted = penalty;
+            playSound('foul');
+
+            buzzes.push({
+                identityKey: idKey,
+                name: state.userProfile.name,
+                dept: state.userProfile.dept || '未填寫',
+                choice: optionKey,
+                isCorrect: false,
+                time: -1,
+                scoreEarned: penalty > 0 ? -penalty : 0,
+                penaltyDeducted: penalty,
+                isFouled: true
+            });
+
+            if (penalty > 0) {
+                const prevRecord = scores[idKey] || {
+                    identityKey: idKey,
+                    name: state.userProfile.name,
+                    dept: state.userProfile.dept || '未填寫',
+                    group: state.userProfile.group || '',
+                    totalScore: 0,
+                    correctCount: 0,
+                    totalTime: 0
+                };
+                scores[idKey] = {
+                    identityKey: idKey,
+                    name: state.userProfile.name,
+                    dept: state.userProfile.dept || '未填寫',
+                    group: state.userProfile.group || prevRecord.group || '',
+                    totalScore: (prevRecord.totalScore || 0) - penalty,
+                    correctCount: prevRecord.correctCount || 0,
+                    totalTime: prevRecord.totalTime || 0
+                };
+            }
+        } else if (data.status === 'GO') {
+            const diff = Math.max(0.001, (now - (data.startTime || now)) / 1000);
+            const isCorrect = (optionKey === currentQ.correctOption);
+            const earned = calculateQuestionScore(isCorrect, diff);
+            state.myChoice = optionKey;
+            state.myBuzzTime = diff;
+            state.myScoreEarned = earned;
+            state.myPenaltyDeducted = 0;
+            playSound(isCorrect ? 'correct' : 'click');
+
+            buzzes.push({
+                identityKey: idKey,
+                name: state.userProfile.name,
+                dept: state.userProfile.dept || '未填寫',
+                choice: optionKey,
+                isCorrect,
+                time: diff,
+                scoreEarned: earned,
+                penaltyDeducted: 0,
+                isFouled: false
+            });
+
+            buzzes.sort((a, b) => {
+                if (a.isFouled !== b.isFouled) return a.isFouled ? 1 : -1;
+                if (a.isCorrect !== b.isCorrect) return a.isCorrect ? -1 : 1;
+                return a.time - b.time;
+            });
+
+            const prevRecord = scores[idKey] || {
+                identityKey: idKey,
+                name: state.userProfile.name,
+                dept: state.userProfile.dept || '未填寫',
+                group: state.userProfile.group || '',
+                totalScore: 0,
+                correctCount: 0,
+                totalTime: 0
+            };
+            scores[idKey] = {
+                identityKey: idKey,
+                name: state.userProfile.name,
+                dept: state.userProfile.dept || '未填寫',
+                group: state.userProfile.group || prevRecord.group || '',
+                totalScore: (prevRecord.totalScore || 0) + earned,
+                correctCount: (prevRecord.correctCount || 0) + (isCorrect ? 1 : 0),
+                totalTime: (prevRecord.totalTime || 0) + (isCorrect ? diff : 0)
+            };
+        } else {
+            return;
+        }
+        await update(roomRef, { buzzes, scores });
+    }
+    renderCallback();
+}
+
+export async function submitBonusVote(directValue) {
+    if (!state.isJoined || state.gamePhase !== 'BONUS' || state.status !== 'VOTING') return;
+    const chosenValue = directValue !== undefined ? directValue : state.pendingVoteValue;
+    if (!chosenValue) { alert('請先選擇要投票的項目！'); return; }
+    const idKey = state.userProfile.identityKey;
+    const bonusList = getCurrentBonusList();
+    const currentBQ = bonusList[state.currentQIndex] || bonusList[0];
+
+    if (currentBQ && currentBQ.mode === 'B' && chosenValue === idKey) {
+        alert('模式 B 不能投給自己喔！請選擇其他同仁。');
+        return;
+    }
+
+    if (db && roomRef) {
+        const voteRef = ref(db, `rooms/${state.roomCode}/votes/${idKey}`);
+        const snap = await get(voteRef);
+        if (snap.exists()) return;
+        await set(voteRef, {
+            identityKey: idKey,
+            voterName: state.userProfile.name,
+            voterDept: state.userProfile.dept || '未填寫',
+            voterGroup: state.userProfile.group || '',
+            choice: chosenValue,
+            votedAt: Date.now()
+        });
+        playSound('correct');
+    }
+    renderCallback();
+}
+
+function zeroOutScoresKeepingRoster(rawScores) {
+    const nextScores = {};
+    if (rawScores && typeof rawScores === 'object') {
+        Object.entries(rawScores).forEach(([k, item]) => {
+            if (!item || typeof item !== 'object') return;
+            nextScores[k] = {
+                ...item,
+                identityKey: item.identityKey || k,
+                totalScore: 0,
+                correctCount: 0,
+                totalTime: 0
+            };
+        });
+    }
+    return nextScores;
+}
+
+export async function startGame() {
+    const built = buildActiveQuestions(state.questions, state.shuffleQuestions, state.shuffleOptions);
+    const zeroedScores = zeroOutScoresKeepingRoster(state.scores);
+
+    state.gamePhase = 'PLAYING';
+    state.activeQuestions = built;
+    state.currentQIndex = 0;
+    state.status = 'IDLE';
+    state.startTime = 0;
+    state.buzzes = [];
+    state.votes = {};
+    state.scores = zeroedScores;
+    state.bonusRevealedResult = null;
+    state.showAwardsOnHost = false;
+    state.myChoice = null;
+    state.myBuzzTime = null;
+    state.myScoreEarned = 0;
+    state.myPenaltyDeducted = 0;
+    state.isFouled = false;
+
+    playSound('go');
+    if (db && roomRef) {
+        await update(roomRef, {
+            gamePhase: 'PLAYING',
+            activeQuestions: built,
+            currentQIndex: 0,
+            status: 'IDLE',
+            startTime: 0,
+            showAwardsOnHost: false,
+            buzzes: null,
+            votes: null,
+            scores: Object.keys(zeroedScores).length > 0 ? zeroedScores : null,
+            bonusRevealedResult: null
+        });
+    }
+    renderCallback();
+}
+
+export async function startTestGame() {
+    const normalizedTest = normalizeQuestions(state.testQuestions, defaultTestQuestions);
+    state.testQuestions = normalizedTest;
+    state.gamePhase = 'TEST';
+    state.currentQIndex = 0;
+    state.status = 'IDLE';
+    state.startTime = 0;
+    state.buzzes = [];
+    state.votes = {};
+    state.bonusRevealedResult = null;
+    state.showAwardsOnHost = false;
+    playSound('go');
+    if (db && roomRef) {
+        await update(roomRef, {
+            gamePhase: 'TEST',
+            testQuestions: normalizedTest,
+            testFoulPenalty: normalizeTestFoulPenalty(state.testFoulPenalty),
+            currentQIndex: 0,
+            status: 'IDLE',
+            startTime: 0,
+            showAwardsOnHost: false,
+            buzzes: null,
+            votes: null,
+            bonusRevealedResult: null
+        });
+    }
+    renderCallback();
+}
+
+export async function startBonusGame() {
+    const normalizedBonus = normalizeBonusQuestions(state.bonusQuestions);
+    state.bonusQuestions = normalizedBonus;
+    state.gamePhase = 'BONUS';
+    state.currentQIndex = 0;
+    state.status = 'RULES';
+    state.startTime = 0;
+    state.votes = {};
+    state.pendingBonusWinners = [];
+    state.bonusRevealedResult = null;
+    state.showAwardsOnHost = false;
+    playSound('go');
+    if (db && roomRef) {
+        await update(roomRef, {
+            gamePhase: 'BONUS',
+            bonusQuestions: normalizedBonus,
+            currentQIndex: 0,
+            status: 'RULES',
+            startTime: 0,
+            showAwardsOnHost: false,
+            buzzes: null,
+            votes: null,
+            bonusRevealedResult: null
+        });
+    }
+    renderCallback();
+}
+
+export async function returnToRegularGame() {
+    const built = state.activeQuestions && state.activeQuestions.length > 0
+        ? state.activeQuestions
+        : buildActiveQuestions(state.questions, state.shuffleQuestions, state.shuffleOptions);
+
+    state.gamePhase = 'PLAYING';
+    state.activeQuestions = built;
+    state.currentQIndex = 0;
+    state.status = 'IDLE';
+    state.startTime = 0;
+    state.buzzes = [];
+    state.myChoice = null;
+    state.myBuzzTime = null;
+    state.myScoreEarned = 0;
+    state.myPenaltyDeducted = 0;
+    state.isFouled = false;
+
+    playSound('click');
+    if (db && roomRef) {
+        await update(roomRef, {
+            gamePhase: 'PLAYING',
+            activeQuestions: built,
+            currentQIndex: 0,
+            status: 'IDLE',
+            startTime: 0,
+            buzzes: null
+        });
+    }
+    renderCallback();
+}
+
+export async function endGame() {
+    if (!confirm('確定要「結束遊戲」並放大累積總積分榜開始頒獎嗎？')) return;
+    state.gamePhase = 'ENDED';
+    state.status = 'IDLE';
+    state.startTime = 0;
+    state.questionEnlarged = false;
+    state.showAwardsOnHost = false;
+    playSound('correct');
+    if (db && roomRef) {
+        await update(roomRef, {
+            gamePhase: 'ENDED',
+            status: 'IDLE',
+            startTime: 0,
+            questionEnlarged: false,
+            showAwardsOnHost: false
+        });
+    }
+    renderCallback();
+}
+
+export async function backToRulesLobby() {
+    if (!confirm('確定要返回「遊戲規則」待命畫面嗎？')) return;
+    state.gamePhase = 'LOBBY';
+    state.status = 'IDLE';
+    state.startTime = 0;
+    state.buzzes = [];
+    state.votes = {};
+    state.bonusRevealedResult = null;
+    state.questionEnlarged = false;
+    if (db && roomRef) {
+        await update(roomRef, {
+            gamePhase: 'LOBBY',
+            status: 'IDLE',
+            startTime: 0,
+            buzzes: null,
+            votes: null,
+            bonusRevealedResult: null,
+            questionEnlarged: false
+        });
+    }
+    renderCallback();
+}
+
+export async function hostAction(action) {
+    if (!db || !roomRef) return;
+    const qList = getCurrentRegularList();
+    const len = Math.max(1, qList.length);
+    const updates = { gamePhase: 'PLAYING' };
+    if (action === 'READY') {
+        updates.status = 'READY';
+        updates.startTime = 0;
+        updates.buzzes = null;
+        updates.optionShuffleSeed = Date.now() + Math.floor(Math.random() * 100000);
+        playSound('ready');
+    } else if (action === 'GO') {
+        updates.status = 'GO';
+        updates.startTime = Date.now();
+        playSound('go');
+    } else if (action === 'PREV') {
+        updates.currentQIndex = (state.currentQIndex - 1 + len) % len;
+        updates.status = 'IDLE';
+        updates.startTime = 0;
+        updates.buzzes = null;
+        playSound('click');
+    } else if (action === 'NEXT') {
+        updates.currentQIndex = (state.currentQIndex + 1) % len;
+        updates.status = 'IDLE';
+        updates.startTime = 0;
+        updates.buzzes = null;
+        playSound('click');
+    } else if (action === 'RESET' || action === 'RESET_Q') {
+        updates.status = 'IDLE';
+        updates.startTime = 0;
+        updates.buzzes = null;
+        playSound('click');
+    }
+    await update(roomRef, updates);
+}
+
+export async function testAction(action) {
+    if (!db || !roomRef) return;
+    const tList = getCurrentTestList();
+    const len = Math.max(1, tList.length);
+    const updates = { gamePhase: 'TEST' };
+    if (action === 'READY') {
+        updates.status = 'READY';
+        updates.startTime = 0;
+        updates.buzzes = null;
+        updates.optionShuffleSeed = Date.now() + Math.floor(Math.random() * 100000);
+        playSound('ready');
+    } else if (action === 'GO') {
+        updates.status = 'GO';
+        updates.startTime = Date.now();
+        playSound('go');
+    } else if (action === 'PREV') {
+        updates.currentQIndex = (state.currentQIndex - 1 + len) % len;
+        updates.status = 'IDLE';
+        updates.startTime = 0;
+        updates.buzzes = null;
+        playSound('click');
+    } else if (action === 'NEXT') {
+        updates.currentQIndex = (state.currentQIndex + 1) % len;
+        updates.status = 'IDLE';
+        updates.startTime = 0;
+        updates.buzzes = null;
+        playSound('click');
+    } else if (action === 'RESET' || action === 'RESET_Q') {
+        updates.status = 'IDLE';
+        updates.startTime = 0;
+        updates.buzzes = null;
+        playSound('click');
+    }
+    await update(roomRef, updates);
+}
+
+export async function bonusAction(action) {
+    if (!db || !roomRef) return;
+    const bonusList = getCurrentBonusList();
+    const len = Math.max(1, bonusList.length);
+    const updates = { gamePhase: 'BONUS' };
+    if (action === 'SHOW_RULES') {
+        updates.status = 'RULES';
+        updates.votes = null;
+        updates.bonusRevealedResult = null;
+        state.pendingBonusWinners = [];
+        playSound('click');
+    } else if (action === 'ENTER_QUESTIONS') {
+        updates.currentQIndex = 0;
+        updates.status = 'IDLE';
+        updates.votes = null;
+        updates.bonusRevealedResult = null;
+        state.pendingBonusWinners = [];
+        playSound('click');
+    } else if (action === 'OPEN_VOTE' || action === 'START_VOTE') {
+        updates.status = 'VOTING';
+        updates.votes = null;
+        updates.bonusRevealedResult = null;
+        state.pendingBonusWinners = [];
+        playSound('go');
+    } else if (action === 'CLOSE_VOTE') {
+        updates.status = 'CLOSED';
+        playSound('click');
+    } else if (action === 'PREV') {
+        updates.currentQIndex = (state.currentQIndex - 1 + len) % len;
+        updates.status = 'VOTING';
+        updates.votes = null;
+        updates.bonusRevealedResult = null;
+        state.pendingBonusWinners = [];
+        playSound('click');
+    } else if (action === 'NEXT' || action === 'NEXT_BONUS') {
+        updates.currentQIndex = (state.currentQIndex + 1) % len;
+        updates.status = 'VOTING';
+        updates.votes = null;
+        updates.bonusRevealedResult = null;
+        state.pendingBonusWinners = [];
+        playSound('click');
+    } else if (action === 'RESET_VOTE') {
+        updates.votes = null;
+        updates.bonusRevealedResult = null;
+        state.pendingBonusWinners = [];
+        playSound('click');
+    }
+    await update(roomRef, updates);
+}
+
+export async function revealAndScoreBonus(manualWinningValues = null) {
+    if (!db || !roomRef) return;
+    const bonusList = getCurrentBonusList();
+    const qIdx = Math.min(Math.max(0, state.currentQIndex || 0), bonusList.length - 1);
+    const currentBQ = bonusList[qIdx] || bonusList[0];
+    const bonusPts = parseInt(currentBQ.bonusPoints, 10) || DEFAULT_BONUS_POINTS;
+    const candidates = getBonusCandidates(currentBQ);
+
+    let winningValues = Array.isArray(manualWinningValues)
+        ? manualWinningValues.filter(Boolean)
+        : (Array.isArray(state.pendingBonusWinners) ? state.pendingBonusWinners.filter(Boolean) : []);
+
+    const snap = await get(roomRef);
+    const data = snap.val() || {};
+    const votes = data.votes || {};
+    const scores = data.scores || {};
+    const voteEntries = Object.values(votes);
+
+    const counts = {};
+    voteEntries.forEach(v => {
+        if (!v || !v.choice) return;
+        counts[v.choice] = (counts[v.choice] || 0) + 1;
+    });
+
+    if (winningValues.length === 0) {
+        if (currentBQ.targetMode === 'SPECIFIC' && currentBQ.specificTarget) {
+            winningValues = [currentBQ.specificTarget];
+        } else {
+            alert('請先在控制台點選「現場驗算勝出桌」（可複選並列）後，再按揭曉計分！');
+            return;
+        }
+    }
+
+    const ranking = candidates
+        .map(c => ({
+            value: c.value,
+            label: c.label,
+            count: counts[c.value] || 0
+        }))
+        .sort((a, b) => b.count - a.count);
+
+    const winners = [];
+    voteEntries.forEach(v => {
+        if (!v || !v.identityKey) return;
+        const isWin = winningValues.includes(v.choice);
+        if (isWin) {
+            const prev = scores[v.identityKey] || {
+                identityKey: v.identityKey,
+                name: v.voterName || '參賽者',
+                dept: v.voterDept || '未填寫',
+                group: v.voterGroup || '',
+                totalScore: 0,
+                correctCount: 0,
+                totalTime: 0
+            };
+            scores[v.identityKey] = {
+                ...prev,
+                totalScore: (prev.totalScore || 0) + bonusPts,
+                correctCount: (prev.correctCount || 0) + 1
+            };
+            winners.push({
+                identityKey: v.identityKey,
+                name: v.voterName || '參賽者',
+                dept: v.voterDept || '未填寫',
+                group: v.voterGroup || '',
+                choice: v.choice,
+                points: bonusPts,
+                bonusPoints: bonusPts
+            });
+        }
+    });
+
+    const resultPayload = {
+        questionIndex: qIdx,
+        mode: currentBQ.mode || 'C',
+        targetMode: 'SPECIFIC',
+        bonusPoints: bonusPts,
+        winningValues,
+        counts,
+        ranking,
+        totalVotes: voteEntries.length,
+        winners,
+        revealedAt: Date.now()
+    };
+
+    state.status = 'REVEALED';
+    state.bonusRevealedResult = resultPayload;
+    state.pendingBonusWinners = [];
+    playSound('correct');
+    await update(roomRef, {
+        status: 'REVEALED',
+        scores,
+        bonusRevealedResult: resultPayload
+    });
+    renderCallback();
+}
+
+export async function reshuffleQuestionsNow() {
+    if (!db || !roomRef) return;
+    const built = buildActiveQuestions(state.questions, true, state.shuffleOptions);
+    state.shuffleQuestions = true;
+    state.activeQuestions = built;
+    state.currentQIndex = 0;
+    state.status = 'IDLE';
+    state.startTime = 0;
+    state.buzzes = [];
+    playSound('click');
+    await update(roomRef, {
+        shuffleQuestions: true,
+        activeQuestions: built,
+        currentQIndex: 0,
+        status: 'IDLE',
+        startTime: 0,
+        buzzes: null
+    });
+    renderCallback();
+}
+
+export async function clearPlayersList() {
+    if (!confirm('確定要清空目前「在線名單」與「本題搶答紀錄」嗎？（已累積總積分將保留）')) return;
+    state.players = {};
+    state.buzzes = [];
+    if (db && roomRef) {
+        await update(roomRef, { players: null, buzzes: null });
+    }
+    renderCallback();
+}
+
+export async function clearTotalScores() {
+    if (!confirm('⚠️ 確定要將所有人的「累積總積分」歸零嗎？此操作無法復原！')) return;
+    state.scores = {};
+    state.buzzes = [];
+    state.votes = {};
+    state.bonusRevealedResult = null;
+    if (db && roomRef) {
+        await update(roomRef, {
+            scores: null,
+            buzzes: null,
+            votes: null,
+            bonusRevealedResult: null
+        });
+    }
+    renderCallback();
+}
+
+export async function syncConsolePassword() {
+    if (db && roomRef) {
+        try {
+            await update(roomRef, { consolePassword: state.consolePassword });
+        } catch (e) {
+            console.error("同步控制台密碼失敗:", e);
+        }
+    }
+}
+
+export async function syncRoster() {
+    if (db && roomRef) {
+        try {
+            await update(roomRef, { roster: normalizeRoster(state.roster) });
+        } catch (e) {
+            console.error("同步在職名單失敗:", e);
+        }
+    }
+}
+
+export async function syncGameRules() {
+    if (db && roomRef) {
+        try {
+            await update(roomRef, { gameRules: normalizeGameRules(state.gameRules) });
+        } catch (e) {
+            console.error("同步遊戲規則失敗:", e);
+        }
+    }
+}
+
+export async function syncAwards() {
+    state.awardsV1 = normalizeAwards(state.awardsV1, defaultAwards);
+    state.awardsV2 = normalizeAwards(state.awardsV2, defaultAwardsV2);
+    state.awards = state.displayVersion === 2
+        ? state.awardsV2.slice()
+        : state.awardsV1.slice();
+
+    if (db && roomRef) {
+        try {
+            await update(roomRef, {
+                awardsV1: state.awardsV1,
+                awardsV2: state.awardsV2,
+                awards: state.awards
+            });
+        } catch (e) {
+            console.error("同步獎項清單失敗:", e);
+        }
+    }
+}
+
+export async function syncHotelWifi() {
+    if (!db || !roomRef) return;
+    try {
+        await update(roomRef, {
+            hotelWifi: {
+                ssid: String((state.hotelWifi && state.hotelWifi.ssid) || ''),
+                password: String((state.hotelWifi && state.hotelWifi.password) || '')
+            }
+        });
+    } catch (e) {
+        console.error("同步飯店 Wi-Fi 失敗:", e);
+    }
+}
+
+export async function syncQuestions(mode = false) {
+    if (!db || !roomRef) return;
+    try {
+        if (mode === 'BONUS' || mode === true) {
+            await update(roomRef, { bonusQuestions: normalizeBonusQuestions(state.bonusQuestions) });
+        } else if (mode === 'TEST') {
+            await update(roomRef, {
+                testQuestions: normalizeQuestions(state.testQuestions, defaultTestQuestions),
+                testFoulPenalty: normalizeTestFoulPenalty(state.testFoulPenalty)
+            });
+        } else {
+            await update(roomRef, {
+                questions: normalizeQuestions(state.questions),
+                activeQuestions: state.activeQuestions || null,
+                shuffleQuestions: Boolean(state.shuffleQuestions),
+                shuffleOptions: Boolean(state.shuffleOptions)
+            });
+        }
+    } catch (e) {
+        console.error("同步題庫失敗:", e);
+    }
+}
+
+export async function setDefaultShuffleOptions(enabled) {
+    const nextVal = Boolean(enabled);
+    state.shuffleOptions = nextVal;
+    if (db && roomRef) {
+        try {
+            await update(roomRef, { shuffleOptions: nextVal });
+        } catch (e) {
+            console.error("同步預設 ABCD 隨機設定失敗:", e);
+        }
+    }
+    renderCallback();
+}
+
+export async function toggleRoundOptionShuffle(phase, qIndex) {
+    const safePhase = phase === 'TEST' ? 'TEST' : 'PLAYING';
+    const safeIdx = Math.max(0, parseInt(qIndex, 10) || 0);
+    const key = `${safePhase}_${safeIdx}`;
+    const map = normalizeOptionShuffleRounds(state.optionShuffleRounds);
+    const currentVal = Object.prototype.hasOwnProperty.call(map, key)
+        ? Boolean(map[key])
+        : Boolean(state.shuffleOptions);
+    map[key] = !currentVal;
+    state.optionShuffleRounds = map;
+    if (db && roomRef) {
+        try {
+            await update(roomRef, { optionShuffleRounds: map });
+        } catch (e) {
+            console.error("同步本題 ABCD 隨機設定失敗:", e);
+        }
+    }
+    renderCallback();
+}
