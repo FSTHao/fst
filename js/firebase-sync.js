@@ -52,15 +52,21 @@ export function getCurrentRegularList() {
     if (Array.isArray(state.activeQuestions) && state.activeQuestions.length > 0) {
         return normalizeQuestions(state.activeQuestions);
     }
-    return normalizeQuestions(state.questions);
+    const all = normalizeQuestions(state.questions);
+    const enabled = all.filter(q => q.enabled !== false);
+    return enabled.length > 0 ? enabled : all;
 }
 
 export function getCurrentTestList() {
-    return normalizeQuestions(state.testQuestions, defaultTestQuestions);
+    const all = normalizeQuestions(state.testQuestions, defaultTestQuestions);
+    const enabled = all.filter(q => q.enabled !== false);
+    return enabled.length > 0 ? enabled : all;
 }
 
 export function getCurrentBonusList() {
-    return normalizeBonusQuestions(state.bonusQuestions);
+    const all = normalizeBonusQuestions(state.bonusQuestions);
+    const enabled = all.filter(q => q.enabled !== false);
+    return enabled.length > 0 ? enabled : all;
 }
 
 export function getAwardForRank(rankNumber) {

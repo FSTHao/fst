@@ -295,6 +295,7 @@ export function normalizeQuestions(list, fallback = defaultQuestions) {
     return list.map((q, idx) => ({
         id: q.id || (idx + 1),
         origOrder: q.origOrder || (idx + 1),
+        enabled: q.enabled !== false,
         question: q.question || "未命名題目",
         imageUrl: q.imageUrl || "",
         audioUrl: q.audioUrl || "",
@@ -316,6 +317,7 @@ export function normalizeBonusQuestions(list) {
         const targetMode = q.targetMode === "SPECIFIC" ? "SPECIFIC" : "MAJORITY";
         return {
             id: q.id || (100 + idx + 1),
+            enabled: q.enabled !== false,
             mode,
             question: q.question || "未命名加分題",
             imageUrl: q.imageUrl || "",
@@ -344,10 +346,12 @@ export function shuffleArray(arr) {
 }
 
 export function buildActiveQuestions(rawList, shuffleQ, shuffleOpt) {
-    const normalized = normalizeQuestions(rawList).map((q, idx) => ({
+    const normalizedAll = normalizeQuestions(rawList).map((q, idx) => ({
         ...q,
         origOrder: q.origOrder || (idx + 1)
     }));
+    const enabledOnly = normalizedAll.filter(q => q.enabled !== false);
+    const normalized = enabledOnly.length > 0 ? enabledOnly : normalizedAll;
     const qList = shuffleQ ? shuffleArray(normalized) : normalized.slice();
     return qList.map((q, idx) => {
         const origCorrectKey = ["A", "B", "C", "D"].includes(q.correctOption) ? q.correctOption : "A";

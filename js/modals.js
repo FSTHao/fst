@@ -176,16 +176,22 @@ export function renderModals() {
                 <div class="bg-white border-2 border-[#1e3a5f] rounded-3xl p-6 max-w-3xl w-full shadow-2xl flex flex-col max-h-[90vh]">
                     <div class="flex justify-between items-center mb-3 pb-3 border-b border-gray-200">
                         <div>
-                            <h3 class="text-lg font-black text-[#1e3a5f]">📝 編輯正規題庫（共 ${qList.length} 題）</h3>
-                            <p class="text-[11px] text-gray-500">支持圖片網址與音訊網址（如 MP3 猜歌），修改後請按「儲存並同步」</p>
+                            <h3 class="text-lg font-black text-[#1e3a5f]">📝 編輯正規題庫（共 ${qList.length} 題・已勾選 <span class="text-emerald-600">${qList.filter(q => q.enabled !== false).length}</span> 題出題）</h3>
+                            <p class="text-[11px] text-gray-500">勾選「啟用本題」才會出現在正式遊戲中，未勾選會保留為備用題；支持圖片與音訊網址</p>
                         </div>
                         <button onclick="toggleEditModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
                     <div id="edit-q-list" class="overflow-y-auto space-y-4 pr-2 flex-1">
                         ${qList.map((q, idx) => `
-                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-2.5">
-                                <div class="flex justify-between items-center">
-                                    <span class="text-xs font-black text-[#1e3a5f]">第 ${idx + 1} 題</span>
+                            <div class="p-4 rounded-2xl border space-y-2.5 transition ${q.enabled !== false ? 'bg-gray-50 border-gray-200' : 'bg-slate-100/80 border-dashed border-slate-300 opacity-65'}">
+                                <div class="flex justify-between items-center gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-0.5 rounded-lg border text-[11px] font-black ${q.enabled !== false ? 'bg-emerald-50 border-emerald-400 text-emerald-700' : 'bg-white border-slate-300 text-slate-500'}">
+                                            <input type="checkbox" data-q-idx="${idx}" data-field="enabled" ${q.enabled !== false ? 'checked' : ''} onchange="toggleRegularQEnabled(${idx}, this.checked)" class="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+                                            ${q.enabled !== false ? '啟用本題' : '已停用'}
+                                        </label>
+                                        <span class="text-xs font-black text-[#1e3a5f]">第 ${idx + 1} 題</span>
+                                    </div>
                                     <div class="flex items-center gap-2">
                                         <button onclick="moveRegularQ(${idx}, -1)" class="text-xs bg-white border border-gray-300 px-2 py-0.5 rounded hover:bg-gray-100" ${idx === 0 ? 'disabled' : ''}>↑</button>
                                         <button onclick="moveRegularQ(${idx}, 1)" class="text-xs bg-white border border-gray-300 px-2 py-0.5 rounded hover:bg-gray-100" ${idx === qList.length - 1 ? 'disabled' : ''}>↓</button>
@@ -215,9 +221,11 @@ export function renderModals() {
                         `).join('')}
                     </div>
                     <div class="flex justify-between items-center gap-2 mt-4 pt-3 border-t border-gray-200">
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-1.5">
                             <button onclick="addRegularQ()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs">+ 新增一題</button>
-                            <button onclick="resetDefaultRegularQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設題庫</button>
+                            <button onclick="setAllRegularQEnabled(true)" class="px-2.5 py-2 bg-blue-50 hover:bg-blue-100 text-[#1e3a5f] border border-blue-200 font-bold rounded-xl text-xs">全選</button>
+                            <button onclick="setAllRegularQEnabled(false)" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-300 font-bold rounded-xl text-xs">取消全選</button>
+                            <button onclick="resetDefaultRegularQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設</button>
                         </div>
                         <div class="flex gap-2">
                             <button onclick="toggleEditModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
@@ -233,8 +241,8 @@ export function renderModals() {
                 <div class="bg-white border-2 border-cyan-600 rounded-3xl p-6 max-w-3xl w-full shadow-2xl flex flex-col max-h-[90vh]">
                     <div class="flex justify-between items-center mb-3 pb-3 border-b border-gray-200">
                         <div>
-                            <h3 class="text-lg font-black text-cyan-900">🧪 編輯測試題庫與偷跑罰分（共 ${tList.length} 題）</h3>
-                            <p class="text-[11px] text-gray-500">暖身測試階段使用，不影響正規題庫順序</p>
+                            <h3 class="text-lg font-black text-cyan-900">🧪 編輯測試題庫與偷跑罰分（共 ${tList.length} 題・已勾選 <span class="text-cyan-700">${tList.filter(q => q.enabled !== false).length}</span> 題）</h3>
+                            <p class="text-[11px] text-gray-500">勾選「啟用本題」才會出現在測試階段，不影響正規題庫順序</p>
                         </div>
                         <button onclick="toggleTestEditModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
@@ -247,9 +255,15 @@ export function renderModals() {
                     </div>
                     <div id="edit-test-q-list" class="overflow-y-auto space-y-4 pr-2 flex-1">
                         ${tList.map((q, idx) => `
-                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-2.5">
-                                <div class="flex justify-between items-center">
-                                    <span class="text-xs font-black text-cyan-800">測試第 ${idx + 1} 題</span>
+                            <div class="p-4 rounded-2xl border space-y-2.5 transition ${q.enabled !== false ? 'bg-gray-50 border-gray-200' : 'bg-slate-100/80 border-dashed border-slate-300 opacity-65'}">
+                                <div class="flex justify-between items-center gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-0.5 rounded-lg border text-[11px] font-black ${q.enabled !== false ? 'bg-cyan-50 border-cyan-400 text-cyan-800' : 'bg-white border-slate-300 text-slate-500'}">
+                                            <input type="checkbox" data-tq-idx="${idx}" data-field="enabled" ${q.enabled !== false ? 'checked' : ''} onchange="toggleTestQEnabled(${idx}, this.checked)" class="rounded border-gray-300 text-cyan-600 focus:ring-cyan-500" />
+                                            ${q.enabled !== false ? '啟用本題' : '已停用'}
+                                        </label>
+                                        <span class="text-xs font-black text-cyan-800">測試第 ${idx + 1} 題</span>
+                                    </div>
                                     <button onclick="deleteTestQ(${idx})" class="text-xs text-red-600 hover:underline font-bold">刪除</button>
                                 </div>
                                 <input type="text" data-tq-idx="${idx}" data-field="question" value="${escapeHtml(q.question)}" placeholder="請輸入測試題目" class="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold text-gray-900" />
@@ -275,8 +289,10 @@ export function renderModals() {
                         `).join('')}
                     </div>
                     <div class="flex justify-between items-center gap-2 mt-4 pt-3 border-t border-gray-200">
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-1.5">
                             <button onclick="addTestQ()" class="px-3 py-2 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-xl text-xs">+ 新增測試題</button>
+                            <button onclick="setAllTestQEnabled(true)" class="px-2.5 py-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border border-cyan-200 font-bold rounded-xl text-xs">全選</button>
+                            <button onclick="setAllTestQEnabled(false)" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-300 font-bold rounded-xl text-xs">取消全選</button>
                             <button onclick="resetDefaultTestQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設</button>
                         </div>
                         <div class="flex gap-2">
@@ -293,8 +309,8 @@ export function renderModals() {
                 <div class="bg-white border-2 border-amber-500 rounded-3xl p-6 max-w-3xl w-full shadow-2xl flex flex-col max-h-[90vh]">
                     <div class="flex justify-between items-center mb-3 pb-3 border-b border-gray-200">
                         <div>
-                            <h3 class="text-lg font-black text-amber-900">⭐ 編輯加分題庫（模式 A / B / C・共 ${bonusList.length} 題）</h3>
-                            <p class="text-[11px] text-gray-500">A：四選一投票｜B：全公司點名（自動隱藏自己）｜C：桌號/組別預測</p>
+                            <h3 class="text-lg font-black text-amber-900">⭐ 編輯加分題庫（共 ${bonusList.length} 題・已勾選 <span class="text-amber-700">${bonusList.filter(q => q.enabled !== false).length}</span> 題）</h3>
+                            <p class="text-[11px] text-gray-500">勾選「啟用本題」才會出現在加分題階段｜A：四選一｜B：全公司點名｜C：桌號/組別</p>
                         </div>
                         <button onclick="toggleBonusEditModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
@@ -302,9 +318,15 @@ export function renderModals() {
                         ${bonusList.map((bq, idx) => {
                             const groupOpts = getGroupOptionsForBonusQ(bq);
                             return `
-                            <div class="bg-amber-50/40 p-4 rounded-2xl border border-amber-200 space-y-2.5">
+                            <div class="p-4 rounded-2xl border space-y-2.5 transition ${bq.enabled !== false ? 'bg-amber-50/40 border-amber-200' : 'bg-slate-100/80 border-dashed border-slate-300 opacity-65'}">
                                 <div class="flex flex-wrap justify-between items-center gap-2">
-                                    <span class="text-xs font-black text-amber-900">加分第 ${idx + 1} 題</span>
+                                    <div class="flex items-center gap-2">
+                                        <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-0.5 rounded-lg border text-[11px] font-black ${bq.enabled !== false ? 'bg-amber-100 border-amber-400 text-amber-900' : 'bg-white border-slate-300 text-slate-500'}">
+                                            <input type="checkbox" data-bq-idx="${idx}" data-field="enabled" ${bq.enabled !== false ? 'checked' : ''} onchange="toggleBonusQEnabled(${idx}, this.checked)" class="rounded border-gray-300 text-amber-600 focus:ring-amber-500" />
+                                            ${bq.enabled !== false ? '啟用本題' : '已停用'}
+                                        </label>
+                                        <span class="text-xs font-black text-amber-900">加分第 ${idx + 1} 題</span>
+                                    </div>
                                     <div class="flex items-center gap-2">
                                         <label class="text-[11px] font-bold text-gray-600">模式：</label>
                                         <select data-bq-idx="${idx}" data-field="mode" onchange="changeBonusModeInline(${idx}, this.value)" class="bg-white border border-amber-300 rounded-lg px-2 py-1 text-xs font-black text-amber-900">
@@ -364,8 +386,10 @@ export function renderModals() {
                         `}).join('')}
                     </div>
                     <div class="flex justify-between items-center gap-2 mt-4 pt-3 border-t border-gray-200">
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-1.5">
                             <button onclick="addBonusQ()" class="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs">+ 新增加分題</button>
+                            <button onclick="setAllBonusQEnabled(true)" class="px-2.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold rounded-xl text-xs">全選</button>
+                            <button onclick="setAllBonusQEnabled(false)" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-300 font-bold rounded-xl text-xs">取消全選</button>
                             <button onclick="resetDefaultBonusQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設</button>
                         </div>
                         <div class="flex gap-2">
@@ -623,17 +647,30 @@ export function bindModalGlobals(renderFn) {
             if (el.dataset.opt) {
                 list[idx].options[el.dataset.opt] = el.value;
             } else if (el.dataset.field) {
-                list[idx][el.dataset.field] = el.value;
+                list[idx][el.dataset.field] = el.type === 'checkbox' ? Boolean(el.checked) : el.value;
             }
         });
         state.questions = list;
         return list;
     }
 
+    window.toggleRegularQEnabled = (idx, checked) => {
+        const list = collectRegularQFromDom();
+        if (list[idx]) list[idx].enabled = Boolean(checked);
+        renderFn();
+    };
+
+    window.setAllRegularQEnabled = (flag) => {
+        const list = collectRegularQFromDom();
+        list.forEach(q => { q.enabled = Boolean(flag); });
+        renderFn();
+    };
+
     window.addRegularQ = () => {
         const list = collectRegularQFromDom();
         list.push({
             id: Date.now(),
+            enabled: true,
             question: "新題目內容",
             imageUrl: "",
             audioUrl: "",
@@ -690,7 +727,7 @@ export function bindModalGlobals(renderFn) {
             if (el.dataset.opt) {
                 list[idx].options[el.dataset.opt] = el.value;
             } else if (el.dataset.field) {
-                list[idx][el.dataset.field] = el.value;
+                list[idx][el.dataset.field] = el.type === 'checkbox' ? Boolean(el.checked) : el.value;
             }
         });
         const penaltyEl = document.getElementById('test-foul-penalty-input');
@@ -701,10 +738,23 @@ export function bindModalGlobals(renderFn) {
         return list;
     }
 
+    window.toggleTestQEnabled = (idx, checked) => {
+        const list = collectTestQFromDom();
+        if (list[idx]) list[idx].enabled = Boolean(checked);
+        renderFn();
+    };
+
+    window.setAllTestQEnabled = (flag) => {
+        const list = collectTestQFromDom();
+        list.forEach(q => { q.enabled = Boolean(flag); });
+        renderFn();
+    };
+
     window.addTestQ = () => {
         const list = collectTestQFromDom();
         list.push({
             id: Date.now(),
+            enabled: true,
             question: "【新測試題】請選出正確選項",
             imageUrl: "",
             audioUrl: "",
@@ -754,7 +804,7 @@ export function bindModalGlobals(renderFn) {
                 if (el.dataset.field === 'bonusPoints') {
                     list[idx].bonusPoints = Math.max(0, parseInt(el.value, 10) || 0);
                 } else {
-                    list[idx][el.dataset.field] = el.value;
+                    list[idx][el.dataset.field] = el.type === 'checkbox' ? Boolean(el.checked) : el.value;
                 }
             }
         });
@@ -779,10 +829,23 @@ export function bindModalGlobals(renderFn) {
         renderFn();
     };
 
+    window.toggleBonusQEnabled = (idx, checked) => {
+        const list = collectBonusQFromDom();
+        if (list[idx]) list[idx].enabled = Boolean(checked);
+        renderFn();
+    };
+
+    window.setAllBonusQEnabled = (flag) => {
+        const list = collectBonusQFromDom();
+        list.forEach(q => { q.enabled = Boolean(flag); });
+        renderFn();
+    };
+
     window.addBonusQ = () => {
         const list = collectBonusQFromDom();
         list.push({
             id: Date.now(),
+            enabled: true,
             mode: "A",
             question: "【新加分題】請投下你神聖的一票！",
             imageUrl: "",
