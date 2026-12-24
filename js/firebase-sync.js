@@ -104,10 +104,15 @@ export function getMergedCompanyRoster() {
 }
 
 export function getGroupOptionsForBonusQ(bonusQ) {
-    const set = new Set();
     if (bonusQ && bonusQ.customGroups) {
-        bonusQ.customGroups.split(/[,，、\n]+/).map(s => s.trim()).filter(Boolean).forEach(g => set.add(g));
+        const customSet = new Set(
+            bonusQ.customGroups.split(/[,，、\n]+/).map(s => s.trim()).filter(Boolean)
+        );
+        if (customSet.size > 0) {
+            return Array.from(customSet);
+        }
     }
+    const set = new Set();
     getMergedCompanyRoster().forEach(emp => {
         if (emp.group && emp.group.trim()) set.add(emp.group.trim());
     });
