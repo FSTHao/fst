@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getDatabase, ref, set, onValue, get, update, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+import { getDatabase, ref, set, onValue, get, update, remove, runTransaction, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import {
     firebaseConfig,
     DEFAULT_BONUS_POINTS,
@@ -28,6 +28,32 @@ let roomRef = null;
 let playerRef = null;
 let renderCallback = () => {};
 let lastSyncedPresenceAt = 0;
+let buzzesByIdCache = {};
+let renderTimer = null;
+let lastRenderAt = 0;
+
+function scheduleRender(force = false) {
+    if (hasOpenModal()) return;
+    if (force) {
+        if (renderTimer) { clearTimeout(renderTimer); renderTimer = null; }
+        lastRenderAt = Date.now();
+        renderCallback();
+        return;
+    }
+    const isHotBuzzPhase = (state.role === 'player' && (state.gamePhase === 'PLAYING' || state.gamePhase === 'TEST') && state.status === 'GO' && state.myChoice === null && !state.isFouled);
+    const minGap = isHotBuzzPhase ? 250 : 60;
+    const elapsed = Date.now() - lastRenderAt;
+    if (elapsed >= minGap) {
+        lastRenderAt = Date.now();
+        renderCallback();
+    } else if (!renderTimer) {
+        renderTimer = setTimeout(() => {
+            renderTimer = null;
+            lastRenderAt = Date.now();
+            if (!hasOpenModal()) renderCallback();
+        }, minGap - elapsed);
+    }
+}
 
 const DEVICE_ID_STORAGE_KEY = 'fst_尾牙_device_id_v1';
 
@@ -319,7 +345,18 @@ export function initFirebaseRoom() {
                 state.status = data.status || 'IDLE';
                 state.currentQIndex = data.currentQIndex || 0;
                 state.startTime = data.startTime || 0;
-                state.buzzes = data.buzzes || [];
+                const rawBuzzMap = (data.buzzesById && typeof data.buzzesById === 'object') ? data.buzzesById : {};
+                buzzesByIdCache = rawBuzzMap;
+                const legacyBuzzArr = Array.isArray(data.buzzes) ? data.buzzes : [];
+                const mergedMap = new Map();
+                legacyBuzzArr.forEach(b => { if (b && b.identityKey) mergedMap.set(b.identityKey, b); });
+                Object.entries(rawBuzzMap).forEach(([k, b]) => { if (b) mergedMap.set(b.identityKey || k, b); });
+                const mergedBuzzes = Array.from(mergedMap.values()).sort((a, b) => {
+                    if (Boolean(a.isFouled) !== Boolean(b.isFouled)) return a.isFouled ? 1 : -1;
+                    if (Boolean(a.isCorrect) !== Boolean(b.isCorrect)) return a.isCorrect ? -1 : 1;
+                    return (Number(a.time) || 999) - (Number(b.time) || 999);
+                });
+                state.buzzes = mergedBuzzes;
                 state.votes = data.votes || {};
                 state.bonusRevealedResult = data.bonusRevealedResult || null;
                 state.players = data.players || {};
@@ -381,16 +418,17 @@ export function initFirebaseRoom() {
                     state.voteDeptFilter = 'ALL';
                 }
 
-                if (!hasOpenModal()) renderCallback();
+                scheduleRender();
             } else {
                 state.players = {};
                 state.buzzes = [];
+                buzzesByIdCache = {};
                 state.votes = {};
                 state.scores = {};
                 if (state.role === 'player' && state.isJoined && (Date.now() - lastSyncedPresenceAt) >= 1500) {
                     forcePlayerBackToLogin();
                 }
-                if (!hasOpenModal()) renderCallback();
+                scheduleRender();
             }
         });
     } catch (e) {
@@ -597,6 +635,7 @@ export async function kickPlayer(targetIdentityKey, playerName) {
     if (db && roomRef) {
         try {
             await remove(ref(db, `rooms/${state.roomCode}/players/${targetIdentityKey}`));
+            await remove(ref(db, `rooms/${state.roomCode}/buzzesById/${targetIdentityKey}`));
             const snap = await get(roomRef);
             const data = snap.val() || {};
             if (Array.isArray(data.buzzes)) {
@@ -624,79 +663,67 @@ export async function playerSelectOption(optionKey) {
         const data = snap.val() || {};
         if (data.gamePhase !== 'PLAYING' && data.gamePhase !== 'TEST') return;
         const isTestRemote = data.gamePhase === 'TEST';
-        const buzzes = data.buzzes || [];
-        const scores = data.scores || {};
-        if (buzzes.some(b => b.identityKey === idKey)) return;
+        const statusRemote = data.status;
+        const startTimeRemote = data.startTime || now;
+        const penaltyRemote = isTestRemote ? normalizeTestFoulPenalty(data.testFoulPenalty) : 0;
 
-        if (data.status === 'READY') {
-            const penalty = isTestRemote ? normalizeTestFoulPenalty(data.testFoulPenalty) : 0;
-            state.isFouled = true;
-            state.myChoice = optionKey;
-            state.myScoreEarned = penalty > 0 ? -penalty : 0;
-            state.myPenaltyDeducted = penalty;
-            playSound('foul');
+        if (statusRemote !== 'READY' && statusRemote !== 'GO') return;
 
-            buzzes.push({
-                identityKey: idKey,
-                name: state.userProfile.name,
-                dept: state.userProfile.dept || '未填寫',
-                choice: optionKey,
-                isCorrect: false,
-                time: -1,
-                scoreEarned: penalty > 0 ? -penalty : 0,
-                penaltyDeducted: penalty,
-                isFouled: true
-            });
+        const buzzEntryRef = ref(db, `rooms/${state.roomCode}/buzzesById/${idKey}`);
+        let accepted = false;
+        let buzzPayload = null;
+        let deltaScore = 0;
+        let deltaCorrect = 0;
+        let deltaTime = 0;
 
-            if (penalty > 0) {
-                const prevRecord = scores[idKey] || {
-                    identityKey: idKey,
-                    name: state.userProfile.name,
-                    dept: state.userProfile.dept || '未填寫',
-                    group: state.userProfile.group || '',
-                    totalScore: 0,
-                    correctCount: 0,
-                    totalTime: 0
-                };
-                scores[idKey] = {
-                    identityKey: idKey,
-                    name: state.userProfile.name,
-                    dept: state.userProfile.dept || '未填寫',
-                    group: state.userProfile.group || prevRecord.group || '',
-                    totalScore: (prevRecord.totalScore || 0) - penalty,
-                    correctCount: prevRecord.correctCount || 0,
-                    totalTime: prevRecord.totalTime || 0
-                };
+        await runTransaction(buzzEntryRef, (currentBuzz) => {
+            if (currentBuzz) {
+                return currentBuzz;
             }
-        } else if (data.status === 'GO') {
-            const diff = Math.max(0.001, (now - (data.startTime || now)) / 1000);
-            const isCorrect = (optionKey === currentQ.correctOption);
-            const earned = calculateQuestionScore(isCorrect, diff);
-            state.myChoice = optionKey;
-            state.myBuzzTime = diff;
-            state.myScoreEarned = earned;
-            state.myPenaltyDeducted = 0;
-            playSound(isCorrect ? 'correct' : 'click');
+            if (statusRemote === 'READY') {
+                const earned = penaltyRemote > 0 ? -penaltyRemote : 0;
+                buzzPayload = {
+                    identityKey: idKey,
+                    name: state.userProfile.name,
+                    dept: state.userProfile.dept || '未填寫',
+                    choice: optionKey,
+                    isCorrect: false,
+                    time: -1,
+                    scoreEarned: earned,
+                    penaltyDeducted: penaltyRemote,
+                    isFouled: true
+                };
+                deltaScore = earned;
+                deltaCorrect = 0;
+                deltaTime = 0;
+            } else {
+                const diff = Math.max(0.001, (now - startTimeRemote) / 1000);
+                const isCorrect = (optionKey === currentQ.correctOption);
+                const earned = calculateQuestionScore(isCorrect, diff);
+                buzzPayload = {
+                    identityKey: idKey,
+                    name: state.userProfile.name,
+                    dept: state.userProfile.dept || '未填寫',
+                    choice: optionKey,
+                    isCorrect,
+                    time: diff,
+                    scoreEarned: earned,
+                    penaltyDeducted: 0,
+                    isFouled: false
+                };
+                deltaScore = earned;
+                deltaCorrect = isCorrect ? 1 : 0;
+                deltaTime = isCorrect ? diff : 0;
+            }
+            accepted = true;
+            return buzzPayload;
+        });
 
-            buzzes.push({
-                identityKey: idKey,
-                name: state.userProfile.name,
-                dept: state.userProfile.dept || '未填寫',
-                choice: optionKey,
-                isCorrect,
-                time: diff,
-                scoreEarned: earned,
-                penaltyDeducted: 0,
-                isFouled: false
-            });
+        if (!accepted || !buzzPayload) return;
 
-            buzzes.sort((a, b) => {
-                if (a.isFouled !== b.isFouled) return a.isFouled ? 1 : -1;
-                if (a.isCorrect !== b.isCorrect) return a.isCorrect ? -1 : 1;
-                return a.time - b.time;
-            });
-
-            const prevRecord = scores[idKey] || {
+        const scoreEntryRef = ref(db, `rooms/${state.roomCode}/scores/${idKey}`);
+        await runTransaction(scoreEntryRef, (prevRecord) => {
+            const base = prevRecord || {
                 identityKey: idKey,
                 name: state.userProfile.name,
                 dept: state.userProfile.dept || '未填寫',
@@ -705,21 +732,32 @@ export async function playerSelectOption(optionKey) {
                 correctCount: 0,
                 totalTime: 0
             };
-            scores[idKey] = {
+            return {
                 identityKey: idKey,
                 name: state.userProfile.name,
                 dept: state.userProfile.dept || '未填寫',
-                group: state.userProfile.group || prevRecord.group || '',
-                totalScore: (prevRecord.totalScore || 0) + earned,
-                correctCount: (prevRecord.correctCount || 0) + (isCorrect ? 1 : 0),
-                totalTime: (prevRecord.totalTime || 0) + (isCorrect ? diff : 0)
+                group: state.userProfile.group || base.group || '',
+                totalScore: (Number(base.totalScore) || 0) + deltaScore,
+                correctCount: (Number(base.correctCount) || 0) + deltaCorrect,
+                totalTime: (Number(base.totalTime) || 0) + deltaTime
             };
+        });
+
+        if (buzzPayload.isFouled) {
+            state.isFouled = true;
+            state.myChoice = optionKey;
+            state.myScoreEarned = buzzPayload.scoreEarned;
+            state.myPenaltyDeducted = buzzPayload.penaltyDeducted;
+            playSound('foul');
         } else {
-            return;
+            state.myChoice = optionKey;
+            state.myBuzzTime = buzzPayload.time;
+            state.myScoreEarned = buzzPayload.scoreEarned;
+            state.myPenaltyDeducted = 0;
+            playSound(buzzPayload.isCorrect ? 'correct' : 'click');
         }
-        await update(roomRef, { buzzes, scores });
     }
-    renderCallback();
+    scheduleRender(true);
 }
 
 export async function submitBonusVote(directValue) {
@@ -799,6 +837,7 @@ export async function startGame() {
             startTime: 0,
             showAwardsOnHost: false,
             buzzes: null,
+            buzzesById: null,
             votes: null,
             scores: Object.keys(zeroedScores).length > 0 ? zeroedScores : null,
             bonusRevealedResult: null
@@ -829,6 +868,7 @@ export async function startTestGame() {
             startTime: 0,
             showAwardsOnHost: false,
             buzzes: null,
+            buzzesById: null,
             votes: null,
             bonusRevealedResult: null
         });
@@ -857,6 +897,7 @@ export async function startBonusGame() {
             startTime: 0,
             showAwardsOnHost: false,
             buzzes: null,
+            buzzesById: null,
             votes: null,
             bonusRevealedResult: null
         });
@@ -889,7 +930,8 @@ export async function returnToRegularGame() {
             currentQIndex: 0,
             status: 'IDLE',
             startTime: 0,
-            buzzes: null
+            buzzes: null,
+            buzzesById: null
         });
     }
     renderCallback();
@@ -930,6 +972,7 @@ export async function backToRulesLobby() {
             status: 'IDLE',
             startTime: 0,
             buzzes: null,
+            buzzesById: null,
             votes: null,
             bonusRevealedResult: null,
             questionEnlarged: false
@@ -947,6 +990,7 @@ export async function hostAction(action) {
         updates.status = 'READY';
         updates.startTime = 0;
         updates.buzzes = null;
+        updates.buzzesById = null;
         updates.optionShuffleSeed = Date.now() + Math.floor(Math.random() * 100000);
         playSound('ready');
     } else if (action === 'GO') {
@@ -958,17 +1002,20 @@ export async function hostAction(action) {
         updates.status = 'IDLE';
         updates.startTime = 0;
         updates.buzzes = null;
+        updates.buzzesById = null;
         playSound('click');
     } else if (action === 'NEXT') {
         updates.currentQIndex = (state.currentQIndex + 1) % len;
         updates.status = 'IDLE';
         updates.startTime = 0;
         updates.buzzes = null;
+        updates.buzzesById = null;
         playSound('click');
     } else if (action === 'RESET' || action === 'RESET_Q') {
         updates.status = 'IDLE';
         updates.startTime = 0;
         updates.buzzes = null;
+        updates.buzzesById = null;
         playSound('click');
     }
     await update(roomRef, updates);
@@ -983,6 +1030,7 @@ export async function testAction(action) {
         updates.status = 'READY';
         updates.startTime = 0;
         updates.buzzes = null;
+        updates.buzzesById = null;
         updates.optionShuffleSeed = Date.now() + Math.floor(Math.random() * 100000);
         playSound('ready');
     } else if (action === 'GO') {
@@ -994,17 +1042,20 @@ export async function testAction(action) {
         updates.status = 'IDLE';
         updates.startTime = 0;
         updates.buzzes = null;
+        updates.buzzesById = null;
         playSound('click');
     } else if (action === 'NEXT') {
         updates.currentQIndex = (state.currentQIndex + 1) % len;
         updates.status = 'IDLE';
         updates.startTime = 0;
         updates.buzzes = null;
+        updates.buzzesById = null;
         playSound('click');
     } else if (action === 'RESET' || action === 'RESET_Q') {
         updates.status = 'IDLE';
         updates.startTime = 0;
         updates.buzzes = null;
+        updates.buzzesById = null;
         playSound('click');
     }
     await update(roomRef, updates);
@@ -1183,7 +1234,7 @@ export async function clearPlayersList() {
     state.players = {};
     state.buzzes = [];
     if (db && roomRef) {
-        await update(roomRef, { players: null, buzzes: null });
+        await update(roomRef, { players: null, buzzes: null, buzzesById: null });
     }
     renderCallback();
 }
@@ -1198,6 +1249,7 @@ export async function clearTotalScores() {
         await update(roomRef, {
             scores: null,
             buzzes: null,
+            buzzesById: null,
             votes: null,
             bonusRevealedResult: null
         });
