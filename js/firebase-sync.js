@@ -461,6 +461,27 @@ export async function setDisplayVersion(ver) {
     renderCallback();
 }
 
+
+export async function selectAwardVersion(ver) {
+    const nextVer = ver === 2 ? 2 : 1;
+    state.displayVersion = nextVer;
+    state.awards = nextVer === 2
+        ? normalizeAwards(state.awardsV2, defaultAwardsV2)
+        : normalizeAwards(state.awardsV1, defaultAwards);
+
+    if (db && roomRef) {
+        try {
+            await update(roomRef, {
+                displayVersion: nextVer,
+                awards: state.awards
+            });
+        } catch (e) {
+            console.error("切換獎項版本失敗:", e);
+        }
+    }
+    renderCallback();
+}
+
 export async function setTestFoulPenalty(val) {
     const normalized = normalizeTestFoulPenalty(val);
     state.testFoulPenalty = normalized;

@@ -33,6 +33,7 @@ import {
     syncOnlinePresenceIfJoined,
     initFirebaseRoom,
     setDisplayVersion,
+    selectAwardVersion,
     setTestFoulPenalty,
     setFormZoomScale,
     stepFormZoomScale,
@@ -275,6 +276,7 @@ function bindGlobalHandlers(renderFn) {
     };
 
     window.setDisplayVersion = setDisplayVersion;
+    window.selectAwardVersion = selectAwardVersion;
     window.toggleSectionVisibility = toggleSectionVisibility;
     window.showAllSections = showAllSections;
     window.toggleQuestionEnlarged = toggleQuestionEnlarged;

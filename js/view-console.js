@@ -233,15 +233,28 @@ export function renderConsoleView({
 
                         <div class="grid grid-cols-2 gap-2 pt-1">
                             ${(() => {
-                                const isV1Open = Boolean(state.showAwardsOnHost && state.displayVersion !== 2);
-                                const isV2Open = Boolean(state.showAwardsOnHost && state.displayVersion === 2);
+                                const activeVer = state.displayVersion === 2 ? 2 : 1;
+                                const isV1Selected = activeVer === 1;
+                                const isV2Selected = activeVer === 2;
+                                const isV1Open = Boolean(state.showAwardsOnHost && isV1Selected);
+                                const isV2Open = Boolean(state.showAwardsOnHost && isV2Selected);
                                 return `
-                                    <button type="button" onclick="setDisplayVersion(1)" class="py-2 px-3 rounded-xl border-2 text-xs font-black transition ${isV1Open ? 'bg-[#2563eb] border-[#1e3a5f] text-white shadow ring-2 ring-blue-300' : 'bg-white border-slate-300 text-gray-700 hover:bg-slate-50'}">
-                                        ${isV1Open ? '✓ 顯示中・獎項 (V1)' : '獎項 (V1)'}
-                                    </button>
-                                    <button type="button" onclick="setDisplayVersion(2)" class="py-2 px-3 rounded-xl border-2 text-xs font-black transition ${isV2Open ? 'bg-red-600 border-red-700 text-white shadow ring-2 ring-red-300' : 'bg-white border-slate-300 text-gray-700 hover:bg-slate-50'}">
-                                        ${isV2Open ? '✓ 顯示中・獎項 (V2)' : '獎項 (V2)'}
-                                    </button>
+                                    <div class="flex items-stretch rounded-xl border-2 overflow-hidden ${isV1Open ? 'border-[#1e3a5f] ring-2 ring-blue-300' : isV1Selected ? 'border-[#2563eb]' : 'border-slate-300'}">
+                                        <label title="勾選頒獎／預設使用獎項 (V1)" class="px-2.5 flex items-center justify-center bg-slate-50 hover:bg-blue-50 border-r border-slate-200 cursor-pointer select-none">
+                                            <input type="checkbox" ${isV1Selected ? 'checked' : ''} onchange="selectAwardVersion(1)" class="w-4 h-4 accent-[#2563eb] cursor-pointer" />
+                                        </label>
+                                        <button type="button" onclick="setDisplayVersion(1)" class="flex-1 py-2 px-2.5 text-xs font-black transition ${isV1Open ? 'bg-[#2563eb] text-white' : 'bg-white text-gray-800 hover:bg-slate-50'}">
+                                            ${isV1Open ? '✓ 顯示中・V1' : '獎項 (V1)'}
+                                        </button>
+                                    </div>
+                                    <div class="flex items-stretch rounded-xl border-2 overflow-hidden ${isV2Open ? 'border-red-700 ring-2 ring-red-300' : isV2Selected ? 'border-red-600' : 'border-slate-300'}">
+                                        <label title="勾選頒獎／預設使用獎項 (V2)" class="px-2.5 flex items-center justify-center bg-slate-50 hover:bg-red-50 border-r border-slate-200 cursor-pointer select-none">
+                                            <input type="checkbox" ${isV2Selected ? 'checked' : ''} onchange="selectAwardVersion(2)" class="w-4 h-4 accent-red-600 cursor-pointer" />
+                                        </label>
+                                        <button type="button" onclick="setDisplayVersion(2)" class="flex-1 py-2 px-2.5 text-xs font-black transition ${isV2Open ? 'bg-red-600 text-white' : 'bg-white text-gray-800 hover:bg-slate-50'}">
+                                            ${isV2Open ? '✓ 顯示中・V2' : '獎項 (V2)'}
+                                        </button>
+                                    </div>
                                 `;
                             })()}
                         </div>
