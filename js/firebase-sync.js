@@ -358,6 +358,7 @@ export function initFirebaseRoom() {
                 });
                 state.buzzes = mergedBuzzes;
                 state.votes = data.votes || {};
+                state.answerRevealed = Boolean(data.answerRevealed);
                 state.bonusRevealedResult = data.bonusRevealedResult || null;
                 state.players = data.players || {};
                 state.scores = data.scores || {};
@@ -1012,10 +1013,12 @@ export async function hostAction(action) {
         updates.startTime = 0;
         updates.buzzes = null;
         updates.buzzesById = null;
+        updates.answerRevealed = false;
         updates.optionShuffleSeed = Date.now() + Math.floor(Math.random() * 100000);
         playSound('ready');
     } else if (action === 'GO') {
         updates.status = 'GO';
+        updates.answerRevealed = false;
         updates.startTime = Date.now();
         playSound('go');
     } else if (action === 'PREV') {
@@ -1024,6 +1027,7 @@ export async function hostAction(action) {
         updates.startTime = 0;
         updates.buzzes = null;
         updates.buzzesById = null;
+        updates.answerRevealed = false;
         playSound('click');
     } else if (action === 'NEXT') {
         updates.currentQIndex = (state.currentQIndex + 1) % len;
@@ -1031,12 +1035,14 @@ export async function hostAction(action) {
         updates.startTime = 0;
         updates.buzzes = null;
         updates.buzzesById = null;
+        updates.answerRevealed = false;
         playSound('click');
     } else if (action === 'RESET' || action === 'RESET_Q') {
         updates.status = 'IDLE';
         updates.startTime = 0;
         updates.buzzes = null;
         updates.buzzesById = null;
+        updates.answerRevealed = false;
         playSound('click');
     }
     await update(roomRef, updates);
@@ -1052,10 +1058,12 @@ export async function testAction(action) {
         updates.startTime = 0;
         updates.buzzes = null;
         updates.buzzesById = null;
+        updates.answerRevealed = false;
         updates.optionShuffleSeed = Date.now() + Math.floor(Math.random() * 100000);
         playSound('ready');
     } else if (action === 'GO') {
         updates.status = 'GO';
+        updates.answerRevealed = false;
         updates.startTime = Date.now();
         playSound('go');
     } else if (action === 'PREV') {
@@ -1064,6 +1072,7 @@ export async function testAction(action) {
         updates.startTime = 0;
         updates.buzzes = null;
         updates.buzzesById = null;
+        updates.answerRevealed = false;
         playSound('click');
     } else if (action === 'NEXT') {
         updates.currentQIndex = (state.currentQIndex + 1) % len;
@@ -1071,15 +1080,25 @@ export async function testAction(action) {
         updates.startTime = 0;
         updates.buzzes = null;
         updates.buzzesById = null;
+        updates.answerRevealed = false;
         playSound('click');
     } else if (action === 'RESET' || action === 'RESET_Q') {
         updates.status = 'IDLE';
         updates.startTime = 0;
         updates.buzzes = null;
         updates.buzzesById = null;
+        updates.answerRevealed = false;
         playSound('click');
     }
     await update(roomRef, updates);
+}
+
+export async function toggleRevealAnswer(forceVal = null) {
+    if (!db || !roomRef) return;
+    const nextVal = (typeof forceVal === 'boolean') ? forceVal : !state.answerRevealed;
+    state.answerRevealed = nextVal;
+    await update(roomRef, { answerRevealed: nextVal });
+    playSound('click');
 }
 
 export async function bonusAction(action) {

@@ -224,15 +224,31 @@ export function renderHostView({
             <div class="grid grid-cols-1 sm:grid-cols-2 ${isEnlarged ? 'gap-4 mt-4' : 'gap-2.5 mt-3'}">
                 ${['A', 'B', 'C', 'D'].map(key => {
                     const opts = currentQ.options || {};
+                    const optImgs = currentQ.optionImages || {};
+                    const optRevealImgs = currentQ.optionRevealImages || {};
                     const rawText = opts[key] || '';
                     const optionsRevealed = shouldRevealOptions(state.status);
-                    const displayText = optionsRevealed ? rawText : maskOptionText(rawText);
-                    const showAns = (state.status === 'IDLE' && (state.buzzes || []).length > 0 && currentQ.correctOption === key);
-                    const finalText = showAns ? rawText : displayText;
+                    const isAnswerRevealed = Boolean(state.answerRevealed);
+                    const showAns = (isAnswerRevealed && currentQ.correctOption === key);
+
+                    const maskImg = optImgs[key] || '';
+                    const revealImg = optRevealImgs[key] || maskImg;
+                    const displayImg = isAnswerRevealed ? revealImg : maskImg;
+                    const hasImg = Boolean(maskImg || revealImg);
+
+                    const displayText = (optionsRevealed || showAns) ? rawText : maskOptionText(rawText);
+
                     return `
-                        <div class="${isEnlarged ? 'p-4 text-base md:text-lg min-h-[76px]' : 'p-2.5 text-xs'} rounded-xl border-2 flex items-center gap-3 transition-all ${showAns ? 'bg-red-600 border-red-700 text-white font-black shadow-md' : optionsRevealed ? 'bg-white border-slate-200 text-gray-900 font-bold' : 'bg-slate-50 border-slate-200 text-slate-400 font-black tracking-widest'}">
-                            <span class="${isEnlarged ? 'w-8 h-8 text-base' : 'w-6 h-6 text-xs'} rounded-lg flex items-center justify-center shrink-0 font-black ${showAns ? 'bg-white text-red-600' : optionsRevealed ? (isTestRound ? 'bg-teal-700 text-white' : 'bg-[#1e3a5f] text-white') : 'bg-slate-300 text-slate-700'}">${key}</span>
-                            <span class="${isEnlarged ? 'break-words' : 'truncate'}">${escapeHtml(finalText)}</span>
+                        <div class="${isEnlarged ? 'p-4 text-base md:text-lg min-h-[76px]' : 'p-2.5 text-xs'} rounded-xl border-2 flex flex-col gap-2 transition-all ${showAns ? 'bg-red-600 border-red-700 text-white font-black shadow-md' : optionsRevealed ? 'bg-white border-slate-200 text-gray-900 font-bold' : 'bg-slate-50 border-slate-200 text-slate-400 font-black tracking-widest'}">
+                            ${(hasImg && (optionsRevealed || isAnswerRevealed)) ? `
+                                <div class="w-full flex justify-center bg-slate-100/80 rounded-lg overflow-hidden p-1">
+                                    <img src="${escapeHtml(displayImg)}" alt="選項 ${key}" class="${isEnlarged ? 'max-h-48' : 'max-h-32'} object-contain rounded transition-all duration-500" />
+                                </div>
+                            ` : ''}
+                            <div class="flex items-center gap-3">
+                                <span class="${isEnlarged ? 'w-8 h-8 text-base' : 'w-6 h-6 text-xs'} rounded-lg flex items-center justify-center shrink-0 font-black ${showAns ? 'bg-white text-red-600' : optionsRevealed ? (isTestRound ? 'bg-teal-700 text-white' : 'bg-[#1e3a5f] text-white') : 'bg-slate-300 text-slate-700'}">${key}</span>
+                                <span class="${isEnlarged ? 'break-words' : 'truncate'}">${escapeHtml(displayText)}</span>
+                            </div>
                         </div>
                     `;
                 }).join('')}

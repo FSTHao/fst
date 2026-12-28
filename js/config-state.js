@@ -305,6 +305,18 @@ export function normalizeQuestions(list, fallback = defaultQuestions) {
             C: (q.options && q.options.C) || "選項 C",
             D: (q.options && q.options.D) || "選項 D"
         },
+        optionImages: {
+            A: (q.optionImages && q.optionImages.A) || "",
+            B: (q.optionImages && q.optionImages.B) || "",
+            C: (q.optionImages && q.optionImages.C) || "",
+            D: (q.optionImages && q.optionImages.D) || ""
+        },
+        optionRevealImages: {
+            A: (q.optionRevealImages && q.optionRevealImages.A) || "",
+            B: (q.optionRevealImages && q.optionRevealImages.B) || "",
+            C: (q.optionRevealImages && q.optionRevealImages.C) || "",
+            D: (q.optionRevealImages && q.optionRevealImages.D) || ""
+        },
         correctOption: ["A", "B", "C", "D"].includes(q.correctOption) ? q.correctOption : "A"
     }));
 }
@@ -357,15 +369,21 @@ export function buildActiveQuestions(rawList, shuffleQ, shuffleOpt) {
         const origCorrectKey = ["A", "B", "C", "D"].includes(q.correctOption) ? q.correctOption : "A";
         const entries = ['A', 'B', 'C', 'D'].map(k => ({
             origKey: k,
-            text: (q.options && q.options[k]) || `選項 ${k}`
+            text: (q.options && q.options[k]) || `選項 ${k}`,
+            img: (q.optionImages && q.optionImages[k]) || "",
+            revealImg: (q.optionRevealImages && q.optionRevealImages[k]) || ""
         }));
         const orderedEntries = shuffleOpt ? shuffleArray(entries) : entries;
         const keys = ['A', 'B', 'C', 'D'];
         const newOptions = {};
+        const newOptionImages = {};
+        const newOptionRevealImages = {};
         let newCorrectOption = 'A';
         orderedEntries.forEach((item, i) => {
             const targetKey = keys[i];
             newOptions[targetKey] = item.text;
+            newOptionImages[targetKey] = item.img;
+            newOptionRevealImages[targetKey] = item.revealImg;
             if (item.origKey === origCorrectKey) newCorrectOption = targetKey;
         });
         return {
@@ -375,6 +393,8 @@ export function buildActiveQuestions(rawList, shuffleQ, shuffleOpt) {
             imageUrl: q.imageUrl || "",
             audioUrl: q.audioUrl || "",
             options: newOptions,
+            optionImages: newOptionImages,
+            optionRevealImages: newOptionRevealImages,
             correctOption: newCorrectOption
         };
     });
@@ -490,6 +510,7 @@ export const state = {
     startTime: 0,
     buzzes: [],
     votes: {},
+    answerRevealed: false,
     pendingBonusWinners: [],
     bonusRevealedResult: null,
     players: {},

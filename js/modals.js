@@ -205,9 +205,15 @@ export function renderModals() {
                                 </div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                     ${['A', 'B', 'C', 'D'].map(optKey => `
-                                        <div class="flex items-center gap-1.5">
-                                            <span class="text-xs font-black w-5 text-center ${q.correctOption === optKey ? 'text-green-600' : 'text-gray-500'}">${optKey}</span>
-                                            <input type="text" data-q-idx="${idx}" data-opt="${optKey}" value="${escapeHtml((q.options && q.options[optKey]) || '')}" placeholder="選項 ${optKey}" class="flex-1 bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs text-gray-900" />
+                                        <div class="space-y-1">
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="text-xs font-black w-5 text-center ${q.correctOption === optKey ? 'text-green-600' : 'text-gray-500'}">${optKey}</span>
+                                                <input type="text" data-q-idx="${idx}" data-opt="${optKey}" value="${escapeHtml((q.options && q.options[optKey]) || '')}" placeholder="選項 ${optKey}" class="flex-1 bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs text-gray-900" />
+                                            </div>
+                                            <div class="grid grid-cols-2 gap-1 pl-6">
+                                                <input type="text" data-q-idx="${idx}" data-opt-img="${optKey}" value="${escapeHtml((q.optionImages && q.optionImages[optKey]) || '')}" placeholder="遮罩圖網址（選填）" class="w-full bg-white border border-gray-300 rounded-lg px-2 py-1 text-[10px] text-gray-700" />
+                                                <input type="text" data-q-idx="${idx}" data-opt-reveal-img="${optKey}" value="${escapeHtml((q.optionRevealImages && q.optionRevealImages[optKey]) || '')}" placeholder="還原原圖網址（選填）" class="w-full bg-white border border-gray-300 rounded-lg px-2 py-1 text-[10px] text-gray-700" />
+                                            </div>
                                         </div>
                                     `).join('')}
                                 </div>
@@ -646,6 +652,12 @@ export function bindModalGlobals(renderFn) {
             if (!list[idx]) return;
             if (el.dataset.opt) {
                 list[idx].options[el.dataset.opt] = el.value;
+            } else if (el.dataset.optImg) {
+                if (!list[idx].optionImages) list[idx].optionImages = { A: '', B: '', C: '', D: '' };
+                list[idx].optionImages[el.dataset.optImg] = el.value;
+            } else if (el.dataset.optRevealImg) {
+                if (!list[idx].optionRevealImages) list[idx].optionRevealImages = { A: '', B: '', C: '', D: '' };
+                list[idx].optionRevealImages[el.dataset.optRevealImg] = el.value;
             } else if (el.dataset.field) {
                 list[idx][el.dataset.field] = el.type === 'checkbox' ? Boolean(el.checked) : el.value;
             }

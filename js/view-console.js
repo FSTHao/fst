@@ -196,6 +196,7 @@ export function renderConsoleView({
                             <button onclick="${readyClick}" class="py-3 px-2 bg-[#2563eb] hover:bg-blue-700 text-white font-black rounded-xl text-xs shadow transition">1. 預告準備</button>
                             <button onclick="${goClick}" class="py-3 px-2 bg-red-600 hover:bg-red-700 text-white font-black rounded-xl text-xs shadow transition">2. 開放搶答</button>
                             <button onclick="${resetClick}" class="py-3 px-2 btn-secondary rounded-xl text-xs">🔄 重置本題</button>
+                            <button onclick="toggleRevealAnswer()" class="py-3 px-2 col-span-3 ${state.answerRevealed ? 'bg-slate-600 hover:bg-slate-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white font-black rounded-xl text-xs shadow transition">${state.answerRevealed ? '🙈 隱藏答案與原圖' : '📢 公布答案（標紅並還原原圖）'}</button>
                         </div>
 
                         <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200">

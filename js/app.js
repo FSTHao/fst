@@ -59,6 +59,7 @@ import {
     backToRulesLobby,
     hostAction,
     testAction,
+    toggleRevealAnswer,
     bonusAction,
     revealAndScoreBonus,
     reshuffleQuestionsNow,
@@ -298,6 +299,7 @@ function bindGlobalHandlers(renderFn) {
     window.backToRulesLobby = backToRulesLobby;
     window.hostAction = hostAction;
     window.testAction = testAction;
+window.toggleRevealAnswer = toggleRevealAnswer;
     window.bonusAction = bonusAction;
     window.togglePendingBonusWinner = (val) => {
         if (!Array.isArray(state.pendingBonusWinners)) {
