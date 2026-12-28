@@ -1376,3 +1376,38 @@ export async function toggleRoundOptionShuffle(phase, qIndex) {
     }
     renderCallback();
 }
+
+export async function adjustPlayerScore(targetIdentityKey, playerName, deltaPoints = null) {
+    if (!targetIdentityKey || !db || !roomRef) return;
+    let delta = deltaPoints;
+    if (delta === null) {
+        const input = prompt(`請輸入要幫「${playerName || '此人員'}」加減的分數（例如 100 或 -50）：`, '100');
+        if (input === null) return;
+        delta = parseInt(input, 10);
+    }
+    if (!Number.isFinite(delta) || delta === 0) {
+        alert('請輸入有效的非零整數！');
+        return;
+    }
+
+    const scoreEntryRef = ref(db, `rooms/${state.roomCode}/scores/${targetIdentityKey}`);
+    const pInfo = (state.players && state.players[targetIdentityKey]) || {};
+    await runTransaction(scoreEntryRef, (prevRecord) => {
+        const base = prevRecord || {
+            identityKey: targetIdentityKey,
+            name: pInfo.name || playerName || '參賽者',
+            dept: pInfo.dept || '未填寫',
+            group: pInfo.group || '',
+            totalScore: 0,
+            correctCount: 0,
+            totalTime: 0
+        };
+        return {
+            ...base,
+            identityKey: targetIdentityKey,
+            totalScore: (Number(base.totalScore) || 0) + delta
+        };
+    });
+    playSound(delta > 0 ? 'correct' : 'click');
+    scheduleRender(true);
+}

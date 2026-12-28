@@ -42,6 +42,7 @@ function renderOnlineItems(playersEntries, buzzMap, votesObj) {
                             ? (b.isFouled ? `<span class="px-2 py-0.5 bg-red-100 text-red-700 rounded">${foulText}</span>` : `<span class="px-2 py-0.5 bg-[#2563eb] text-white rounded">已選 ${b.choice}</span>`)
                             : '<span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded">在線中</span>')
                     }
+                    <button onclick="adjustPlayerScore('${idKey}', '${escapeHtml(p.name || '')}')" title="手動加減總積分" class="px-1.5 py-0.5 bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white border border-amber-200 rounded transition">調分</button>
                     <button onclick="kickPlayer('${idKey}', '${escapeHtml(p.name || '')}')" title="移出在線名單" class="px-1.5 py-0.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 rounded transition">踢除</button>
                 </div>
             </div>

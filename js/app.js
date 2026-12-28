@@ -47,6 +47,7 @@ import {
     confirmGuestLogin,
     resetPlayerData,
     kickPlayer,
+    adjustPlayerScore,
     playerSelectOption,
     submitBonusVote,
     startGame,
@@ -314,6 +315,7 @@ function bindGlobalHandlers(renderFn) {
     window.clearPlayersList = clearPlayersList;
     window.clearTotalScores = clearTotalScores;
     window.kickPlayer = kickPlayer;
+    window.adjustPlayerScore = adjustPlayerScore;
 
     window.handleLoginDeptChange = (deptVal) => {
         state.loginSelectedDept = String(deptVal || '');
