@@ -242,7 +242,7 @@ export function renderHostView({
                         <div class="${isEnlarged ? 'p-4 text-base md:text-lg min-h-[76px]' : 'p-2.5 text-xs'} rounded-xl border-2 flex flex-col gap-2 transition-all ${showAns ? 'bg-red-600 border-red-700 text-white font-black shadow-md' : optionsRevealed ? 'bg-white border-slate-200 text-gray-900 font-bold' : 'bg-slate-50 border-slate-200 text-slate-400 font-black tracking-widest'}">
                             ${(hasImg && (optionsRevealed || isAnswerRevealed)) ? `
                                 <div class="w-full flex justify-center bg-slate-100/80 rounded-lg overflow-hidden p-1">
-                                    <img src="${escapeHtml(displayImg)}" alt="選項 ${key}" class="${isEnlarged ? 'max-h-48' : 'max-h-32'} object-contain rounded transition-all duration-500" />
+                                    <img src="${escapeHtml(displayImg)}" alt="選項 ${key}" class="${isEnlarged ? 'max-h-48' : 'max-h-32'} object-contain rounded transition-all duration-500 ${isAnswerRevealed ? 'option-reveal-anim' : ''}" />
                                 </div>
                             ` : ''}
                             <div class="flex items-center gap-3">
