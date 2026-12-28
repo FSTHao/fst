@@ -119,7 +119,7 @@ export function renderHostView({
                 <span class="px-2.5 py-0.5 bg-red-600 text-white rounded-md text-xs font-black">+${currentBonusPoints} 分</span>
             </div>
             <span class="text-xs font-black tracking-wide">
-                ${state.status === 'VOTING' ? `🗳️ 全場投票中（已投 ${voteCount} / ${playerCount} 人）` : state.status === 'REVEALED' ? '🎉 已截止並揭曉得票結果！' : '⏸ 等待控台按「開放投票」'}
+                ${state.status === 'VOTING' ? `🗳️ 全場投票中（已投 ${voteCount} / ${playerCount} 人）` : state.status === 'CLOSED' ? '⏸ 已截止投票（現場驗算中）' : state.status === 'REVEALED' ? '🎉 已截止並揭曉得票結果！' : '⏸ 等待控台按「開放投票」'}
             </span>
         </div>
 
@@ -131,7 +131,7 @@ export function renderHostView({
                     <div class="p-3 bg-red-50 border-2 border-red-600 rounded-2xl flex flex-wrap justify-between items-center gap-2">
                         <div>
                             <div class="text-[11px] font-black text-red-600">
-                                ${state.bonusRevealedResult.targetMode === 'SPECIFIC' ? '🎯 控台指定目標：' : '👑 全場最高票勝出：'}
+                                ${state.bonusRevealedResult.targetMode === 'SPECIFIC' ? '🏆 現場驗算勝出：' : '👑 全場最高票勝出：'}
                             </div>
                             <div class="text-lg font-black text-gray-900">
                                 ${state.bonusRevealedResult.winningValues.length > 0
