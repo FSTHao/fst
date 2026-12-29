@@ -167,6 +167,7 @@ export function renderModals() {
                     <button onclick="toggleEditorHubModal(false)" class="absolute top-4 right-4 text-gray-400 hover:text-gray-900 font-black">✕</button>
                     <h3 class="text-lg font-black text-[#1e3a5f] mb-1">⚙️ 題庫與活動設定總覽</h3>
                     <p class="text-xs text-gray-500 mb-4">請選擇要編輯的項目，所有變更皆會即時同步至大螢幕與參賽者手機</p>
+                    ${renderCloudLibraryBar("bundle", "完整活動套件（含正規/測試/加分題、名單、規則、獎項）")}
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
                         <button onclick="openHubSubModal('questions')" class="p-4 rounded-2xl border-2 border-blue-200 bg-blue-50/60 hover:border-[#2563eb] hover:bg-blue-50 transition text-left">
                             <div class="font-black text-sm text-[#1e3a5f]">📝 正規題庫管理（${qList.length} 題）</div>
@@ -205,7 +206,6 @@ export function renderModals() {
                             <h3 class="text-lg font-black text-[#1e3a5f]">📝 編輯正規題庫（共 ${qList.length} 題・已勾選 <span class="text-emerald-600">${qList.filter(q => q.enabled !== false).length}</span> 題出題）</h3>
                             <p class="text-[11px] text-gray-500">勾選「啟用本題」才會出現在正式遊戲中，未勾選會保留為備用題；支持圖片與音訊網址</p>
                         </div>
-                    ${renderCloudLibraryBar("questions", "正規題庫")}
                         <button onclick="toggleEditModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
                     <div id="edit-q-list" class="overflow-y-auto space-y-4 pr-2 flex-1">
@@ -277,7 +277,6 @@ export function renderModals() {
                             <h3 class="text-lg font-black text-cyan-900">🧪 編輯測試題庫與偷跑罰分（共 ${tList.length} 題・已勾選 <span class="text-cyan-700">${tList.filter(q => q.enabled !== false).length}</span> 題）</h3>
                             <p class="text-[11px] text-gray-500">勾選「啟用本題」才會出現在測試階段，不影響正規題庫順序</p>
                         </div>
-                    ${renderCloudLibraryBar("testQuestions", "測試題庫")}
                         <button onclick="toggleTestEditModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
                     <div class="mb-3 p-3 bg-cyan-50 border border-cyan-200 rounded-xl flex items-center justify-between gap-3">
@@ -346,7 +345,6 @@ export function renderModals() {
                             <h3 class="text-lg font-black text-amber-900">⭐ 編輯加分題庫（共 ${bonusList.length} 題・已勾選 <span class="text-amber-700">${bonusList.filter(q => q.enabled !== false).length}</span> 題）</h3>
                             <p class="text-[11px] text-gray-500">勾選「啟用本題」才會出現在加分題階段｜A：四選一｜B：全公司點名｜C：桌號/組別</p>
                         </div>
-                    ${renderCloudLibraryBar("bonusQuestions", "加分題")}
                         <button onclick="toggleBonusEditModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
                     <div id="edit-bonus-list" class="overflow-y-auto space-y-4 pr-2 flex-1">
@@ -444,7 +442,6 @@ export function renderModals() {
                             <h3 class="text-lg font-black text-emerald-900">👥 在職人員名單管理（共 ${rosterList.length} 人）</h3>
                             <p class="text-[11px] text-gray-500">支持批次貼上（格式：部門,姓名,桌號 每行一筆）或逐筆編輯</p>
                         </div>
-                    ${renderCloudLibraryBar("roster", "人員名單")}
                         <button onclick="toggleRosterModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
                     <div class="mb-3 p-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2">
@@ -491,7 +488,6 @@ export function renderModals() {
                         <h3 class="text-lg font-black text-indigo-900">📜 編輯遊戲規則說明</h3>
                         <button onclick="toggleRulesModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
-                    ${renderCloudLibraryBar("gameRules", "遊戲規則")}
                     <div class="overflow-y-auto space-y-3 pr-2 flex-1 text-xs">
                         <div>
                             <label class="block font-black text-gray-700 mb-1">活動主標題</label>
@@ -552,7 +548,6 @@ export function renderModals() {
                                 目前大螢幕顯示：<span class="font-black ${state.displayVersion === 2 ? 'text-red-600' : 'text-[#2563eb]'}">${state.displayVersion === 2 ? '第二版（V2）' : '第一版（V1）'}</span>
                             </p>
                         </div>
-                    ${renderCloudLibraryBar("awards", "獎項設定")}
                         <button onclick="toggleAwardsModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
 
@@ -1097,6 +1092,19 @@ export function bindModalGlobals(renderFn) {
     };
 
     function getCategoryDataForCloud(category) {
+        if (category === 'bundle') {
+            return {
+                questions: normalizeQuestions(state.questions, defaultQuestions),
+                testQuestions: normalizeQuestions(state.testQuestions, defaultTestQuestions),
+                testFoulPenalty: normalizeTestFoulPenalty(state.testFoulPenalty),
+                bonusQuestions: normalizeBonusQuestions(state.bonusQuestions),
+                roster: normalizeRoster(state.roster),
+                gameRules: normalizeGameRules(state.gameRules),
+                awardsV1: normalizeAwards(state.awardsV1, defaultAwards),
+                awardsV2: normalizeAwards(state.awardsV2, defaultAwardsV2),
+                displayVersion: state.displayVersion === 2 ? 2 : 1
+            };
+        }
         if (category === 'questions') return normalizeQuestions(state.questions, defaultQuestions);
         if (category === 'testQuestions') return normalizeQuestions(state.testQuestions, defaultTestQuestions);
         if (category === 'bonusQuestions') return normalizeBonusQuestions(state.bonusQuestions);
@@ -1113,6 +1121,29 @@ export function bindModalGlobals(renderFn) {
     }
 
     async function applyCategoryDataFromCloud(category, data) {
+        if (!data) return;
+        if (category === 'bundle') {
+            if (data.questions) state.questions = normalizeQuestions(data.questions, defaultQuestions);
+            if (data.testQuestions) state.testQuestions = normalizeQuestions(data.testQuestions, defaultTestQuestions);
+            if (data.testFoulPenalty !== undefined) state.testFoulPenalty = normalizeTestFoulPenalty(data.testFoulPenalty);
+            if (data.bonusQuestions) state.bonusQuestions = normalizeBonusQuestions(data.bonusQuestions);
+            if (data.roster) state.roster = normalizeRoster(data.roster);
+            if (data.gameRules) state.gameRules = normalizeGameRules(data.gameRules);
+            if (data.awardsV1 || data.awardsV2 || data.awards) {
+                state.awardsV1 = normalizeAwards(data.awardsV1 || data.awards, defaultAwards);
+                state.awardsV2 = normalizeAwards(data.awardsV2 || data.awards, defaultAwardsV2);
+                state.displayVersion = data.displayVersion === 2 ? 2 : 1;
+                state.awards = state.displayVersion === 2 ? state.awardsV2.slice() : state.awardsV1.slice();
+            }
+            state.activeQuestions = null;
+            await syncQuestions(false);
+            await syncQuestions('TEST');
+            await syncQuestions('BONUS');
+            await syncRoster();
+            await syncGameRules();
+            await syncAwards();
+            return;
+        }
         if (!data) return;
         if (category === 'questions') {
             state.questions = normalizeQuestions(data, defaultQuestions);
