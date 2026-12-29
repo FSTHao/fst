@@ -1,7 +1,7 @@
 import { escapeHtml, withAssetVersion, maskOptionText, shouldRevealOptions, normalizeZoomScale, normalizeRoster, buildIdentityKey, state } from "./config-state.js";
 import { getAwardForRank, getGroupOptionsForBonusQ } from "./firebase-sync.js";
 
-function renderPlayerListItems(playersEntries, buzzMap, votesObj) {
+function renderPlayerListItems(playersEntries, buzzMap, votesObj, hideMusicSpoiler = false) {
     if (!playersEntries || playersEntries.length === 0) {
         return '<div class="text-center py-8 text-gray-400 text-xs font-bold">目前尚無人員在線</div>';
     }
@@ -26,7 +26,7 @@ function renderPlayerListItems(playersEntries, buzzMap, votesObj) {
                     ${isBonus
                         ? (v ? '<span class="px-2 py-0.5 bg-amber-500 text-gray-950 rounded font-black">已投票</span>' : '<span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded">未投票</span>')
                         : (b
-                            ? (b.isFouled ? `<span class="px-2 py-0.5 bg-red-100 text-red-700 rounded">${foulText}</span>` : `<span class="px-2 py-0.5 bg-[#2563eb] text-white rounded">已選 ${b.choice}</span>`)
+                            ? (b.isFouled ? `<span class="px-2 py-0.5 bg-red-100 text-red-700 rounded">${foulText}</span>` : (hideMusicSpoiler ? '<span class="px-2 py-0.5 bg-indigo-600 text-white rounded">已作答</span>' : `<span class="px-2 py-0.5 bg-[#2563eb] text-white rounded">已選 ${b.choice}</span>`))
                             : '<span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded">在線中</span>')
                     }
                     <button onclick="kickPlayer('${idKey}', '${escapeHtml(p.name || '')}')" title="移出在線名單" class="px-1.5 py-0.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 rounded transition">踢除</button>
@@ -91,7 +91,7 @@ function renderMusicHostSection({ currentQ, safeQIdx, musicList }) {
 
     if (isVote) {
         return `
-        <div class="w-full p-6 bg-white/95 rounded-2xl shadow-md border-2 border-indigo-200">
+        <div class="w-full max-w-4xl mx-auto p-6 bg-white/95 rounded-3xl shadow-xl border-2 border-indigo-200">
             <div class="text-center mb-6">
                 <span class="inline-block px-4 py-1 rounded-full bg-indigo-100 text-indigo-700 font-black text-sm mb-2">🎵 音樂猜歌模式・第一階段投票</span>
                 <h2 class="text-3xl font-black text-slate-800">請用手機選擇「年代 ＋ 語言」</h2>
@@ -124,7 +124,7 @@ function renderMusicHostSection({ currentQ, safeQIdx, musicList }) {
         : '全部音樂題';
 
     return `
-    <div class="w-full p-6 bg-white/95 rounded-2xl shadow-md border-2 border-indigo-200">
+    <div class="w-full max-w-4xl mx-auto p-6 bg-white/95 rounded-3xl shadow-xl border-2 border-indigo-200">
         <div class="flex items-center justify-between mb-4">
             <span class="px-3 py-1 rounded-full bg-indigo-600 text-white font-black text-sm">🎵 音樂猜歌・${dirLabel}</span>
             <span class="text-slate-500 font-black">第 ${safeQIdx + 1} / ${Math.max(1, musicList.length)} 題</span>
@@ -177,6 +177,9 @@ export function renderHostView({
 }) {
     const isLobby = state.gamePhase === 'LOBBY';
     const isEnded = state.gamePhase === 'ENDED';
+    const isMusicRound = state.gamePhase === 'MUSIC';
+    const hideMusicSpoiler = isMusicRound && state.status !== 'MUSIC_VOTE' && !state.answerRevealed;
+    const answeredCount = Object.values(buzzMap || {}).filter(b => b && !b.isFouled).length;
     const zoomScale = normalizeZoomScale(state.formZoomScale);
     const scaleStyle = `transform: scale(${zoomScale}); transform-origin: top center; font-size: ${zoomScale}em;`;
     const activeTotalCount = isTestRound ? testList.length : regList.length;
@@ -334,7 +337,7 @@ export function renderHostView({
                 <span class="px-2 py-0.5 bg-[#2563eb] text-white rounded text-[11px] font-black">${playerCount} 人在線</span>
             </div>
             <div class="p-3 space-y-2 max-h-[200px] overflow-y-auto">
-                ${renderPlayerListItems(playersEntries, buzzMap, votesObj)}
+                ${renderPlayerListItems(playersEntries, buzzMap, votesObj, hideMusicSpoiler)}
             </div>
         </div>
     ` : '';
@@ -346,7 +349,7 @@ export function renderHostView({
                     ${isBonusRound ? '🎉 本題猜中加分名單' : '⚡ 本題答對與速度排行'}
                 </span>
                 <span class="px-2 py-0.5 bg-red-600 text-white rounded text-[11px] font-black">
-                    ${isBonusRound ? `${(state.bonusRevealedResult && state.bonusRevealedResult.winners ? state.bonusRevealedResult.winners.length : 0)} 人猜中` : `${currentRoundSpeedRanking.length} 人答對`}
+                    ${isBonusRound ? `${(state.bonusRevealedResult && state.bonusRevealedResult.winners ? state.bonusRevealedResult.winners.length : 0)} 人猜中` : hideMusicSpoiler ? `${answeredCount} 人已作答` : `${currentRoundSpeedRanking.length} 人答對`}
                 </span>
             </div>
             <div class="p-3 space-y-2 max-h-[200px] overflow-y-auto">
@@ -363,7 +366,9 @@ export function renderHostView({
                                 <span class="font-mono font-black text-red-600 shrink-0">+${w.points ?? w.bonusPoints ?? 0} 分</span>
                             </div>
                         `).join(''))
-                    : (currentRoundSpeedRanking.length === 0
+                    : hideMusicSpoiler
+                        ? '<div class="text-center py-6 text-indigo-700 text-xs font-bold">⏳ 答案尚未公布，公布後將顯示答對與速度排行</div>'
+                        : (currentRoundSpeedRanking.length === 0
                         ? '<div class="text-center py-6 text-gray-400 text-xs font-bold">本題尚無人答對</div>'
                         : currentRoundSpeedRanking.map((b, idx) => `
                             <div class="p-2 rounded-xl border flex justify-between items-center text-xs ${idx === 0 ? 'bg-blue-50/80 border-[#2563eb] shadow-sm' : 'bg-white border-slate-200'}">
@@ -383,16 +388,39 @@ export function renderHostView({
         </div>
     ` : '';
 
+    const displayTotalRanking = hideMusicSpoiler
+        ? totalRanking
+            .map(s => {
+                const b = buzzMap[s.identityKey];
+                if (!b || b.isFouled) return s;
+                const earned = Number(b.scoreEarned) || 0;
+                const wasCorrect = Boolean(b.isCorrect);
+                const buzzTime = Number(b.time) || 0;
+                return {
+                    ...s,
+                    totalScore: s.totalScore - earned,
+                    correctCount: Math.max(0, s.correctCount - (wasCorrect ? 1 : 0)),
+                    totalTime: Math.max(0, s.totalTime - (wasCorrect ? buzzTime : 0))
+                };
+            })
+            .filter(s => !(buzzMap[s.identityKey] && !buzzMap[s.identityKey].isFouled && s.totalScore === 0 && s.correctCount === 0))
+            .sort((a, b) => {
+                if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+                if (b.correctCount !== a.correctCount) return b.correctCount - a.correctCount;
+                return a.totalTime - b.totalTime;
+            })
+        : totalRanking;
+
     const totalRankCardHtml = !hiddenSecs.totalRank ? `
         <div class="glass-card border border-slate-300 rounded-2xl overflow-hidden shadow-md">
             <div class="bg-[#1e3a5f] text-white px-4 py-2.5 flex justify-between items-center">
                 <span class="text-xs font-black tracking-wide">🏆 累積排行區</span>
-                <span class="text-[11px] font-bold bg-[#2563eb] px-2 py-0.5 rounded">跨場次累積</span>
+                <span class="text-[11px] font-bold bg-[#2563eb] px-2 py-0.5 rounded">${hideMusicSpoiler ? '揭曉後更新' : '跨場次累積'}</span>
             </div>
             <div class="p-3 space-y-2 max-h-[320px] overflow-y-auto">
-                ${totalRanking.length === 0
+                ${displayTotalRanking.length === 0
                     ? '<div class="text-center py-6 text-gray-400 text-xs font-bold">尚無作答積分紀錄</div>'
-                    : totalRanking.map((s, idx) => `
+                    : displayTotalRanking.map((s, idx) => `
                         <div class="p-2 rounded-xl border flex justify-between items-center text-xs ${idx === 0 ? 'bg-red-50 border-red-400 shadow-sm' : 'bg-white border-slate-200'}">
                             <div class="min-w-0 pr-2">
                                 <span class="font-mono font-black mr-1.5 ${idx === 0 ? 'text-red-600' : 'text-[#1e3a5f]'}">${idx === 0 ? '👑' : '#' + (idx+1)}</span>
@@ -565,8 +593,6 @@ export function renderHostView({
                                     </div>
                                 </div>
                             </div>
-                        ` : state.gamePhase === 'MUSIC' ? `
-                            ${renderMusicHostSection({ currentQ, safeQIdx, musicList })}
                         ` : `
                             <div class="glass-card border ${isBonusRound ? 'border-2 border-amber-500' : isTestRound ? 'border-2 border-teal-600' : 'border-slate-300'} rounded-2xl overflow-hidden shadow-md">
                                 ${stageInnerHtml}
@@ -589,6 +615,8 @@ export function renderHostView({
                 </main>
             `}
         </div>
+
+        ${state.gamePhase === 'MUSIC' ? renderMusicHostSection({ currentQ, safeQIdx, musicList }) : ''}
         ${state.showAwardsOnHost ? renderHostAwardsOverlay(awardList) : ''}
         ${modalsHtml}
     `;

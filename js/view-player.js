@@ -86,6 +86,22 @@ function renderMusicPlayerSection(ctx) {
         </div>`;
     }
     if (state.myChoice !== null) {
+        if (!state.answerRevealed) {
+            return `
+            <div class="glass-card border-2 border-indigo-600 rounded-3xl p-7 text-center shadow-xl space-y-3">
+                <div class="w-20 h-20 rounded-full bg-indigo-600 text-white flex items-center justify-center mx-auto shadow-md">
+                    <span class="text-3xl font-black">${escapeHtml(state.myChoice)}</span>
+                </div>
+                <div class="text-gray-900 font-black text-lg">已送出選項 ${escapeHtml(state.myChoice)}！</div>
+                <div class="text-sm font-mono font-black text-indigo-600">作答時間：${Number(state.myBuzzTime || 0).toFixed(3)} 秒</div>
+                <div class="inline-block px-4 py-1.5 rounded-full text-xs font-black bg-indigo-100 text-indigo-800">
+                    ⏳ 已鎖定答案，等待主持人公布結果…
+                </div>
+            </div>`;
+        }
+        const wrongText = safeMusicQ.correctOption
+            ? `答錯了，本題 0 分（正解：${escapeHtml(safeMusicQ.correctOption)}）`
+            : '答錯了，本題 0 分';
         return `
         <div class="glass-card border-2 ${state.myScoreEarned > 0 ? 'border-red-600' : 'border-indigo-600'} rounded-3xl p-7 text-center shadow-xl space-y-3">
             <div class="w-20 h-20 rounded-full ${state.myScoreEarned > 0 ? 'bg-red-600 text-white' : 'bg-indigo-600 text-white'} flex items-center justify-center mx-auto shadow-md">
@@ -94,7 +110,7 @@ function renderMusicPlayerSection(ctx) {
             <div class="text-gray-900 font-black text-lg">已送出選項 ${escapeHtml(state.myChoice)}！</div>
             <div class="text-sm font-mono font-black text-red-600">作答時間：${Number(state.myBuzzTime || 0).toFixed(3)} 秒</div>
             <div class="inline-block px-4 py-1.5 rounded-full text-xs font-black ${state.myScoreEarned > 0 ? 'bg-red-600 text-white' : 'bg-slate-200 text-slate-800'}">
-                ${state.myScoreEarned > 0 ? `🎉 答對！獲得 +${state.myScoreEarned} 分` : '答錯了，本題 0 分'}
+                ${state.myScoreEarned > 0 ? `🎉 答對！獲得 +${state.myScoreEarned} 分` : wrongText}
             </div>
         </div>`;
     }
@@ -244,6 +260,8 @@ export function renderPlayerView({
     const idKey = safeProfile.identityKey;
     const myScoreObj = (state.scores && state.scores[idKey]) ? state.scores[idKey] : null;
     const myTotalScore = myScoreObj ? (myScoreObj.totalScore || 0) : 0;
+    const hideMusicResult = (state.gamePhase === 'MUSIC' && state.myChoice !== null && !state.isFouled && !state.answerRevealed);
+    const displayTotalScore = hideMusicResult ? (myTotalScore - (Number(state.myScoreEarned) || 0)) : myTotalScore;
     const myVote = votesObj ? votesObj[idKey] : null;
     const safeQ = currentQ || { mode: 'A', bonusPoints: 1000 };
 
@@ -397,7 +415,7 @@ export function renderPlayerView({
                     <div class="min-w-0 flex-1">
                         <div class="text-xs text-gray-900 font-black break-words">${escapeHtml(safeProfile.name)} <span class="text-[10px] text-gray-500 font-bold">(${escapeHtml(safeProfile.dept)}${safeProfile.group ? '・' + escapeHtml(safeProfile.group) : ''})</span></div>
                         <div class="text-[10px] text-gray-600 font-bold">
-                            累積總積分：<span class="text-red-600 font-black">${myTotalScore} 分</span>
+                            累積總積分：<span class="text-red-600 font-black">${displayTotalScore} 分</span>
                         </div>
                     </div>
                 </div>

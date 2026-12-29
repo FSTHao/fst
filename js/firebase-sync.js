@@ -333,6 +333,7 @@ export function initFirebaseRoom() {
                 const oldQIndex = state.currentQIndex;
                 const oldStatus = state.status;
                 const oldPhase = state.gamePhase;
+                const oldAnswerRevealed = state.answerRevealed;
 
                 if (typeof data.consolePassword === 'string' && data.consolePassword.length > 0) {
                     state.consolePassword = data.consolePassword;
@@ -455,6 +456,9 @@ export function initFirebaseRoom() {
                     if (myVoteObj && myVoteObj.era && !state.musicMyEra) {
                         state.musicMyEra = myVoteObj.era;
                     }
+                }
+                if (state.role === 'player' && state.gamePhase === 'MUSIC' && !oldAnswerRevealed && state.answerRevealed && state.myChoice !== null && !state.isFouled && state.myScoreEarned > 0) {
+                    playSound('correct');
                 }
 
                 scheduleRender();
@@ -848,7 +852,7 @@ export async function playerSelectOption(optionKey) {
             state.myBuzzTime = buzzPayload.time;
             state.myScoreEarned = buzzPayload.scoreEarned;
             state.myPenaltyDeducted = 0;
-            playSound(buzzPayload.isCorrect ? 'correct' : 'click');
+            playSound((!isMusicRemote && buzzPayload.isCorrect) ? 'correct' : 'click');
         }
     }
     scheduleRender(true);
