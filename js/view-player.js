@@ -36,6 +36,61 @@ function getShuffledOptionKeys(currentQ, identityKey, qIndex) {
     return shuffled;
 }
 
+
+function renderMusicPlayerSection(ctx) {
+    const { currentQ, safeQIdx } = ctx;
+    const myKey = state.userProfile && state.userProfile.identityKey;
+    const myVote = myKey && state.musicVotes ? state.musicVotes[myKey] : null;
+
+    if (state.status === 'MUSIC_VOTE') {
+        if (myVote) {
+            return `
+            <div class="p-6 bg-white rounded-3xl shadow-md text-center border-2 border-emerald-200">
+                <div class="text-4xl mb-2">✅</div>
+                <div class="text-xl font-black text-emerald-700">投票完成！</div>
+                <div class="text-slate-600 font-bold mt-2">您選擇了：<span class="text-indigo-700 font-black">${escapeHtml(myVote.combo || '')}</span></div>
+                <div class="text-xs text-slate-400 mt-3">請等待主持人鎖定最高票並開始播放音樂…</div>
+            </div>`;
+        }
+        if (!state.musicMyEra) {
+            return `
+            <div class="p-5 bg-white rounded-3xl shadow-md border-2 border-indigo-200">
+                <div class="text-center font-black text-lg text-indigo-800 mb-3">🎵 第一步：請選擇年代</div>
+                <div class="grid grid-cols-3 gap-3">
+                    ${['老','中','青'].map(era => `
+                        <button onclick="selectMusicEraLocal('${era}')" class="py-6 rounded-2xl bg-indigo-600 active:scale-95 text-white font-black text-2xl shadow">${era}</button>
+                    `).join('')}
+                </div>
+            </div>`;
+        }
+        return `
+        <div class="p-5 bg-white rounded-3xl shadow-md border-2 border-indigo-200">
+            <div class="text-center font-black text-lg text-indigo-800 mb-1">🎵 第二步：請選擇語言</div>
+            <div class="text-center text-xs text-slate-500 font-bold mb-3">已選年代：${escapeHtml(state.musicMyEra)}（點選語言即完成投票）</div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                ${['國語','台語'].map(lang => `
+                    <button onclick="submitMusicComboVote('${lang}')" class="py-6 rounded-2xl bg-emerald-600 active:scale-95 text-white font-black text-2xl shadow">${lang}</button>
+                `).join('')}
+            </div>
+            <button onclick="state.musicMyEra=''; window.renderApp();" class="w-full py-2 btn-secondary rounded-xl text-xs">← 返回重選年代</button>
+        </div>`;
+    }
+
+    return `
+    <div class="p-4 bg-white rounded-3xl shadow-md border-2 border-indigo-200">
+        <div class="text-xs font-black text-indigo-600 mb-1">🎵 音樂猜歌 第 ${safeQIdx + 1} 題</div>
+        <div class="font-black text-slate-800 text-base mb-3">${escapeHtml(currentQ.question || '')}</div>
+        <div class="grid grid-cols-1 gap-2.5">
+            ${['A','B','C','D'].map(k => `
+                <button onclick="playerSelectOption('${k}')" class="w-full py-4 px-4 rounded-2xl border-2 border-slate-200 bg-slate-50 active:bg-indigo-100 text-left font-black text-slate-800 flex items-center gap-3">
+                    <span class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-sm">${k}</span>
+                    <span>${escapeHtml((currentQ.options && currentQ.options[k]) || '')}</span>
+                </button>
+            `).join('')}
+        </div>
+    </div>`;
+}
+
 export function renderPlayerView({
     svgLogoHTML,
     isBonusRound,
@@ -319,7 +374,7 @@ export function renderPlayerView({
             </header>
 
             <main class="w-full flex-1 flex flex-col justify-center my-3 min-w-0">
-                ${state.gamePhase === 'ENDED' ? `
+                ${state.gamePhase === 'MUSIC' ? renderMusicPlayerSection(ctx) : state.gamePhase === 'ENDED' ? `
                     <div class="glass-card border-2 border-red-600 rounded-3xl p-7 text-center shadow-xl space-y-3">
                         <div class="text-4xl">🏆</div>
                         <div class="text-xl font-black text-[#1e3a5f]">遊戲已結束！</div>

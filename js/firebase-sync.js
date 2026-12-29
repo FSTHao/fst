@@ -16,6 +16,7 @@ import {
     normalizeAwards,
     normalizeQuestions,
     normalizeBonusQuestions,
+    normalizeMusicQuestions,
     buildActiveQuestions,
     buildIdentityKey,
     calculateQuestionScore,
@@ -410,6 +411,15 @@ export function initFirebaseRoom() {
                 if (data.testQuestions && !state.showTestEditModal) {
                     state.testQuestions = normalizeQuestions(data.testQuestions, defaultTestQuestions);
                 }
+                if (Array.isArray(data.musicQuestions)) {
+                    state.musicQuestions = normalizeMusicQuestions(data.musicQuestions);
+                }
+                if (typeof data.musicEraFilter === 'string') state.musicEraFilter = data.musicEraFilter;
+                if (typeof data.musicLangFilter === 'string') state.musicLangFilter = data.musicLangFilter;
+                state.musicVotes = (data.musicVotes && typeof data.musicVotes === 'object') ? data.musicVotes : {};
+                if (data.musicControl && typeof data.musicControl === 'object') {
+                    state.musicControl = data.musicControl;
+                }
                 if (data.bonusQuestions && !state.showBonusEditModal) {
                     state.bonusQuestions = normalizeBonusQuestions(data.bonusQuestions);
                 }
@@ -690,7 +700,7 @@ export async function kickPlayer(targetIdentityKey, playerName) {
 
 export async function playerSelectOption(optionKey) {
     if (!state.isJoined || state.myChoice !== null || state.isFouled) return;
-    if (state.gamePhase !== 'PLAYING' && state.gamePhase !== 'TEST') return;
+    if (state.gamePhase !== 'PLAYING' && state.gamePhase !== 'TEST' && state.gamePhase !== 'MUSIC') return;
 
     const now = Date.now();
     const isTest = state.gamePhase === 'TEST';
@@ -701,7 +711,7 @@ export async function playerSelectOption(optionKey) {
     if (db && roomRef) {
         const snap = await get(roomRef);
         const data = snap.val() || {};
-        if (data.gamePhase !== 'PLAYING' && data.gamePhase !== 'TEST') return;
+        if (data.gamePhase !== 'PLAYING' && data.gamePhase !== 'TEST' && data.gamePhase !== 'MUSIC') return;
         const isTestRemote = data.gamePhase === 'TEST';
         const statusRemote = data.status;
         const startTimeRemote = data.startTime || now;
@@ -1496,4 +1506,161 @@ export async function setRoomCode(nextRoomCode) {
     initFirebaseRoom();
     renderCallback();
     return true;
+}
+
+
+export function getCurrentMusicList() {
+    const all = normalizeMusicQuestions(state.musicQuestions);
+    const enabled = all.filter(q => q.enabled !== false);
+    const base = enabled.length > 0 ? enabled : all;
+    if (state.musicEraFilter && state.musicLangFilter) {
+        const matched = base.filter(q => q.era === state.musicEraFilter && q.lang === state.musicLangFilter);
+        if (matched.length > 0) return matched;
+    }
+    return base;
+}
+
+export async function startMusicMode() {
+    state.gamePhase = 'MUSIC';
+    state.status = 'MUSIC_VOTE';
+    state.currentQIndex = 0;
+    state.musicEraFilter = '';
+    state.musicLangFilter = '';
+    state.musicVotes = {};
+    state.musicMyEra = '';
+    state.answerRevealed = false;
+    state.buzzes = [];
+    state.showAwardsOnHost = false;
+    state.musicControl = { action: 'PAUSE', useFull: false, nonce: Date.now() };
+    playSound('go');
+    if (db && roomRef) {
+        await update(roomRef, {
+            gamePhase: 'MUSIC',
+            status: 'MUSIC_VOTE',
+            currentQIndex: 0,
+            musicEraFilter: '',
+            musicLangFilter: '',
+            musicVotes: null,
+            answerRevealed: false,
+            buzzes: null,
+            buzzesById: null,
+            showAwardsOnHost: false,
+            musicControl: state.musicControl
+        });
+    }
+    renderCallback();
+}
+
+export async function selectMusicEraLocal(era) {
+    if (!['老', '中', '青'].includes(era)) return;
+    state.musicMyEra = era;
+    renderCallback();
+}
+
+export async function submitMusicComboVote(lang) {
+    if (!state.isJoined || state.gamePhase !== 'MUSIC' || state.status !== 'MUSIC_VOTE') return;
+    const era = state.musicMyEra;
+    if (!['老', '中', '青'].includes(era)) return;
+    if (!['國語', '台語'].includes(lang)) return;
+    const idKey = state.userProfile.identityKey;
+    if (!idKey || !db || !roomRef) return;
+
+    const voteRef = ref(db, `rooms/${state.roomCode}/musicVotes/${idKey}`);
+    await set(voteRef, {
+        identityKey: idKey,
+        name: state.userProfile.name,
+        dept: state.userProfile.dept || '未填寫',
+        era,
+        lang,
+        combo: `${era}-${lang}`,
+        votedAt: Date.now()
+    });
+    playSound('correct');
+    renderCallback();
+}
+
+export async function musicAction(action) {
+    if (!db || !roomRef) return;
+    const mList = getCurrentMusicList();
+    const len = Math.max(1, mList.length);
+    const updates = { gamePhase: 'MUSIC' };
+
+    if (action === 'LOCK_AND_START') {
+        const counts = {};
+        Object.values(state.musicVotes || {}).forEach(v => {
+            if (v && v.combo) counts[v.combo] = (counts[v.combo] || 0) + 1;
+        });
+        let bestCombo = '';
+        let bestCount = -1;
+        Object.entries(counts).forEach(([combo, c]) => {
+            if (c > bestCount) { bestCount = c; bestCombo = combo; }
+        });
+        let era = '';
+        let lang = '';
+        if (bestCombo && bestCombo.includes('-')) {
+            [era, lang] = bestCombo.split('-');
+        }
+        state.musicEraFilter = era;
+        state.musicLangFilter = lang;
+        updates.musicEraFilter = era;
+        updates.musicLangFilter = lang;
+        updates.currentQIndex = 0;
+        updates.status = 'IDLE';
+        updates.startTime = 0;
+        updates.buzzes = null;
+        updates.buzzesById = null;
+        updates.answerRevealed = false;
+        updates.musicControl = { action: 'PAUSE', useFull: false, nonce: Date.now() };
+        playSound('go');
+    } else if (action === 'READY') {
+        updates.status = 'READY';
+        updates.startTime = 0;
+        updates.buzzes = null;
+        updates.buzzesById = null;
+        updates.answerRevealed = false;
+        playSound('ready');
+    } else if (action === 'GO') {
+        updates.status = 'GO';
+        updates.startTime = Date.now();
+        updates.answerRevealed = false;
+        playSound('go');
+    } else if (action === 'PREV') {
+        updates.currentQIndex = (state.currentQIndex - 1 + len) % len;
+        updates.status = 'IDLE';
+        updates.startTime = 0;
+        updates.buzzes = null;
+        updates.buzzesById = null;
+        updates.answerRevealed = false;
+        updates.musicControl = { action: 'PAUSE', useFull: false, nonce: Date.now() };
+        playSound('click');
+    } else if (action === 'NEXT') {
+        updates.currentQIndex = (state.currentQIndex + 1) % len;
+        updates.status = 'IDLE';
+        updates.startTime = 0;
+        updates.buzzes = null;
+        updates.buzzesById = null;
+        updates.answerRevealed = false;
+        updates.musicControl = { action: 'PAUSE', useFull: false, nonce: Date.now() };
+        playSound('click');
+    } else if (action === 'RESET_VOTE') {
+        updates.status = 'MUSIC_VOTE';
+        updates.musicVotes = null;
+        updates.musicEraFilter = '';
+        updates.musicLangFilter = '';
+        updates.answerRevealed = false;
+        state.musicMyEra = '';
+        playSound('click');
+    }
+    await update(roomRef, updates);
+}
+
+export async function sendMusicControl(action, useFull = false) {
+    if (!db || !roomRef) return;
+    const ctrl = {
+        action: String(action || 'PAUSE'),
+        useFull: Boolean(useFull),
+        nonce: Date.now() + Math.floor(Math.random() * 1000)
+    };
+    state.musicControl = ctrl;
+    await update(roomRef, { musicControl: ctrl });
 }

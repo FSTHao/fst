@@ -24,6 +24,7 @@ import {
     getCurrentRegularList,
     getCurrentTestList,
     getCurrentBonusList,
+    getCurrentMusicList,
     getAwardForRank,
     getMergedCompanyRoster,
     getGroupOptionsForBonusQ,
@@ -55,6 +56,11 @@ import {
     startGame,
     startTestGame,
     startBonusGame,
+    startMusicMode,
+    selectMusicEraLocal,
+    submitMusicComboVote,
+    musicAction,
+    sendMusicControl,
     returnToRegularGame,
     endGame,
     backToRulesLobby,
@@ -122,17 +128,21 @@ function buildViewContext() {
 
     const isTestRound = state.gamePhase === 'TEST';
     const isBonusRound = state.gamePhase === 'BONUS';
+    const isMusicRound = state.gamePhase === 'MUSIC';
     const isBonusRulesView = isBonusRound && state.status === 'RULES';
 
     const regList = getCurrentRegularList();
     const testList = getCurrentTestList();
     const bonusList = getCurrentBonusList();
+    const musicList = getCurrentMusicList();
 
-    const activeList = isBonusRound
-        ? bonusList
-        : isTestRound
-            ? testList
-            : regList;
+    const activeList = isMusicRound
+        ? musicList
+        : isBonusRound
+            ? bonusList
+            : isTestRound
+                ? testList
+                : regList;
 
     const listLen = Math.max(1, activeList.length);
     const rawIdx = Number.isInteger(state.currentQIndex) ? state.currentQIndex : 0;
@@ -189,10 +199,12 @@ function buildViewContext() {
         voteCount,
         isTestRound,
         isBonusRound,
+        isMusicRound,
         isBonusRulesView,
         regList,
         testList,
         bonusList,
+        musicList,
         safeQIdx,
         currentQ,
         currentBonusPoints,
@@ -301,6 +313,11 @@ function bindGlobalHandlers(renderFn) {
     window.startGame = startGame;
     window.startTestGame = startTestGame;
     window.startBonusGame = startBonusGame;
+    window.startMusicMode = startMusicMode;
+    window.selectMusicEraLocal = selectMusicEraLocal;
+    window.submitMusicComboVote = submitMusicComboVote;
+    window.musicAction = musicAction;
+    window.sendMusicControl = sendMusicControl;
     window.returnToRegularGame = returnToRegularGame;
     window.endGame = endGame;
     window.backToRulesLobby = backToRulesLobby;

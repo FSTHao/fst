@@ -79,6 +79,75 @@ export function renderHostAwardsOverlay(awardList) {
     `;
 }
 
+
+function renderMusicHostSection(ctx) {
+    const { currentQ, safeQIdx, musicList } = ctx;
+    const isVote = state.status === 'MUSIC_VOTE';
+    const votes = Object.values(state.musicVotes || {});
+    const combos = ['老-國語', '老-台語', '中-國語', '中-台語', '青-國語', '青-台語'];
+    const counts = {};
+    combos.forEach(c => counts[c] = 0);
+    votes.forEach(v => { if (v && v.combo) counts[v.combo] = (counts[v.combo] || 0) + 1; });
+    const maxCount = Math.max(1, ...Object.values(counts));
+
+    if (isVote) {
+        return `
+        <div class="w-full max-w-4xl mx-auto p-6 bg-white/95 rounded-3xl shadow-xl border-2 border-indigo-200">
+            <div class="text-center mb-6">
+                <span class="inline-block px-4 py-1 rounded-full bg-indigo-100 text-indigo-700 font-black text-sm mb-2">🎵 音樂猜歌模式・第一階段投票</span>
+                <h2 class="text-3xl font-black text-slate-800">請用手機選擇「年代 ＋ 語言」</h2>
+                <p class="text-slate-500 mt-1 font-bold">目前累計投票：${votes.length} 人</p>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                ${combos.map(c => {
+                    const cnt = counts[c] || 0;
+                    const pct = Math.round((cnt / maxCount) * 100);
+                    return `
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-lg font-black text-slate-800">${c}</span>
+                            <span class="text-xl font-black text-indigo-600">${cnt} 票</span>
+                        </div>
+                        <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+                            <div class="h-full bg-indigo-500 transition-all duration-300" style="width:${pct}%"></div>
+                        </div>
+                    </div>`;
+                }).join('')}
+            </div>
+        </div>`;
+    }
+
+    const useFull = Boolean(state.musicControl && state.musicControl.useFull);
+    const activeSrc = useFull ? (currentQ.fullAudioUrl || currentQ.audioUrl || '') : (currentQ.audioUrl || '');
+    const dirLabel = (state.musicEraFilter && state.musicLangFilter)
+        ? `${state.musicEraFilter}・${state.musicLangFilter}`
+        : '全部音樂題';
+
+    return `
+    <div class="w-full max-w-4xl mx-auto p-6 bg-white/95 rounded-3xl shadow-xl border-2 border-indigo-200">
+        <div class="flex items-center justify-between mb-4">
+            <span class="px-3 py-1 rounded-full bg-indigo-600 text-white font-black text-sm">🎵 音樂猜歌・${dirLabel}</span>
+            <span class="text-slate-500 font-black">第 ${safeQIdx + 1} / ${Math.max(1, musicList.length)} 題</span>
+        </div>
+        <h2 class="text-2xl md:text-3xl font-black text-slate-900 mb-4 text-center">${escapeHtml(currentQ.question || '')}</h2>
+        <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 mb-5">
+            <div class="text-xs font-black text-indigo-700 mb-2">${useFull ? '🎶 完整版音樂播放中' : '🎧 題目剪輯播放區（由控制台遠端控制播放／暫停）'}</div>
+            <audio id="host-music-player" controls src="${escapeHtml(activeSrc)}" data-nonce="${(state.musicControl && state.musicControl.nonce) || 0}" data-action="${(state.musicControl && state.musicControl.action) || 'PAUSE'}" class="w-full h-10"></audio>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${['A','B','C','D'].map(k => {
+                const isAns = state.answerRevealed && currentQ.correctOption === k;
+                const cls = isAns ? 'bg-emerald-500 text-white border-emerald-600 ring-4 ring-emerald-200' : 'bg-white text-slate-800 border-slate-200';
+                return `
+                <div class="p-4 rounded-2xl border-2 ${cls} font-black text-xl flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-full flex items-center justify-center ${isAns ? 'bg-white text-emerald-600' : 'bg-indigo-100 text-indigo-700'}">${k}</span>
+                    <span>${escapeHtml((currentQ.options && currentQ.options[k]) || '')}</span>
+                </div>`;
+            }).join('')}
+        </div>
+    </div>`;
+}
+
 export function renderHostView({
     svgLogoHTML,
     playersEntries,
@@ -517,6 +586,7 @@ export function renderHostView({
             `}
         </div>
 
+        ${state.gamePhase === 'MUSIC' ? renderMusicHostSection(ctx) : ''}
         ${state.showAwardsOnHost ? renderHostAwardsOverlay(awardList) : ''}
         ${modalsHtml}
     `;

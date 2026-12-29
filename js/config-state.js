@@ -217,6 +217,63 @@ export const defaultBonusQuestions = [
     }
 ];
 
+
+export const defaultMusicQuestions = [
+    {
+        id: 201,
+        era: "老",
+        lang: "台語",
+        enabled: true,
+        question: "【音樂猜歌】請問這首經典老台語歌的歌名是？",
+        audioUrl: "./assets/music_01.mp3",
+        fullAudioUrl: "./assets/music_01_full.mp3",
+        options: { A: "愛拚才會贏", B: "家後", C: "浪子回頭", D: "舞女" },
+        correctOption: "A"
+    },
+    {
+        id: 202,
+        era: "中",
+        lang: "國語",
+        enabled: true,
+        question: "【音樂猜歌】請問這首經典國語歌的歌名是？",
+        audioUrl: "./assets/music_02.mp3",
+        fullAudioUrl: "./assets/music_02_full.mp3",
+        options: { A: "晴天", B: "稻香", C: "十年", D: "小幸運" },
+        correctOption: "B"
+    },
+    {
+        id: 203,
+        era: "青",
+        lang: "國語",
+        enabled: true,
+        question: "【音樂猜歌】請問這首熱門國語歌的歌名是？",
+        audioUrl: "./assets/music_03.mp3",
+        fullAudioUrl: "./assets/music_03_full.mp3",
+        options: { A: "想見你想見你想見你", B: "如果可以", C: "魚仔", D: "刻在我心底的名字" },
+        correctOption: "A"
+    }
+];
+
+export function normalizeMusicQuestions(list) {
+    if (!Array.isArray(list) || list.length === 0) return defaultMusicQuestions.slice();
+    return list.map((q, idx) => ({
+        id: q.id || (200 + idx + 1),
+        era: ['老', '中', '青'].includes(q.era) ? q.era : '中',
+        lang: ['國語', '台語'].includes(q.lang) ? q.lang : '國語',
+        enabled: q.enabled !== false,
+        question: q.question || '【音樂猜歌】請問這首歌的歌名是？',
+        audioUrl: String(q.audioUrl || '').trim(),
+        fullAudioUrl: String(q.fullAudioUrl || '').trim(),
+        options: {
+            A: (q.options && q.options.A) || '選項 A',
+            B: (q.options && q.options.B) || '選項 B',
+            C: (q.options && q.options.C) || '選項 C',
+            D: (q.options && q.options.D) || '選項 D'
+        },
+        correctOption: ['A', 'B', 'C', 'D'].includes(q.correctOption) ? q.correctOption : 'A'
+    }));
+}
+
 export function normalizeTestFoulPenalty(val) {
     const num = parseInt(val, 10);
     if (Number.isNaN(num)) return DEFAULT_TEST_FOUL_PENALTY;
@@ -561,6 +618,12 @@ export const state = {
     isFouled: false,
     soundEnabled: true,
     hotelWifi: { ssid: '', password: '' },
+    musicQuestions: defaultMusicQuestions.slice(),
+    musicEraFilter: '',
+    musicLangFilter: '',
+    musicVotes: {},
+    musicMyEra: '',
+    musicControl: { action: 'PAUSE', useFull: false, nonce: 0 },
     optionShuffleRounds: {},
     optionShuffleSeed: 0,
     roomCode
