@@ -576,6 +576,7 @@ export const state = {
         test: false,
         flow: false,
         bonus: false,
+        music: false,
         online: false,
         system: false
     },

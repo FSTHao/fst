@@ -287,44 +287,6 @@ export function renderConsoleView({
                 ${c.bonus ? '' : `
                     <div class="p-3.5 bg-amber-50/70 space-y-2.5">
                         <div class="grid grid-cols-2 gap-2">
-                            
-                <div class="bg-white rounded-2xl p-4 shadow-sm border-2 border-indigo-200 mb-3">
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="font-black text-indigo-800 text-sm">🎵 音樂猜歌模式</span>
-                        <button onclick="startMusicMode()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl text-xs">啟動音樂投票</button>
-                    </div>
-                    ${state.gamePhase === 'MUSIC' ? `
-                        <div class="space-y-2 mt-2">
-                            ${state.status === 'MUSIC_VOTE' ? `
-                                <div class="text-xs font-bold text-slate-600">投票中（已投 ${Object.keys(state.musicVotes || {}).length} 人）</div>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <button onclick="musicAction('LOCK_AND_START')" class="py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs">✅ 鎖定最高票並開始</button>
-                                    <button onclick="musicAction('RESET_VOTE')" class="py-2 btn-secondary rounded-xl text-xs">🔄 重置投票</button>
-                                </div>
-                            ` : `
-                                <div class="grid grid-cols-3 gap-2">
-                                    <button onclick="sendMusicControl('PLAY', false)" class="py-2 bg-emerald-600 text-white font-black rounded-xl text-xs">▶ 播放</button>
-                                    <button onclick="sendMusicControl('PAUSE', false)" class="py-2 bg-amber-500 text-slate-900 font-black rounded-xl text-xs">⏸ 暫停</button>
-                                    <button onclick="sendMusicControl('REPLAY', false)" class="py-2 bg-slate-700 text-white font-black rounded-xl text-xs">↺ 重頭播</button>
-                                </div>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <button onclick="musicAction('READY')" class="py-2 bg-blue-600 text-white font-black rounded-xl text-xs">準備搶答</button>
-                                    <button onclick="musicAction('GO')" class="py-2 bg-red-600 text-white font-black rounded-xl text-xs">開放搶答</button>
-                                </div>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <button onclick="toggleRevealAnswer(true)" class="py-2 bg-purple-600 text-white font-black rounded-xl text-xs">👁 公布答案</button>
-                                    <button onclick="sendMusicControl('PLAY', true)" class="py-2 bg-indigo-700 text-white font-black rounded-xl text-xs">🎶 完整播放音樂</button>
-                                </div>
-                                <div class="grid grid-cols-3 gap-2">
-                                    <button onclick="musicAction('PREV')" class="py-1.5 btn-secondary rounded-xl text-xs">⬅ 上一首</button>
-                                    <button onclick="musicAction('NEXT')" class="py-1.5 btn-secondary rounded-xl text-xs">下一首 ➡</button>
-                                    <button onclick="musicAction('RESET_VOTE')" class="py-1.5 btn-secondary rounded-xl text-xs">重新投票</button>
-                                </div>
-                            `}
-                        </div>
-                    ` : ''}
-                </div>
-
                             <button onclick="startBonusGame()" class="py-2.5 px-3 bg-amber-500 hover:bg-amber-600 text-gray-950 font-black rounded-xl text-xs shadow transition">
                                 ${isBonusRound ? '⭐ 顯示加分題規則' : '⭐ 啟動加分題遊戲'}
                             </button>
@@ -372,6 +334,61 @@ export function renderConsoleView({
                                     </div>
                                 `}
                                 <button onclick="bonusAction('RESET_VOTE')" class="w-full py-2 btn-secondary rounded-xl text-xs">🔄 重置票數</button>
+                                <button onclick="returnToRegularGame()" class="w-full py-2 btn-secondary rounded-xl text-xs">↩ 切回正規題目</button>
+                            </div>
+                        ` : ''}
+                    </div>
+                `}
+            </div>
+
+            <div class="glass-card border-2 border-indigo-400 rounded-2xl overflow-hidden shadow-md">
+                <div class="bg-indigo-600 text-white px-4 py-2 text-xs font-black flex justify-between items-center gap-2">
+                    <span class="min-w-0 truncate">🎵 音樂猜歌模式</span>
+                    <button
+                        type="button"
+                        onclick="toggleConsoleCardCollapse('music')"
+                        title="${c.music ? '展開內容' : '留標題收合'}"
+                        class="w-6 h-6 rounded-full border border-indigo-200/60 bg-white/20 hover:bg-white/40 text-white font-black text-xs leading-none flex items-center justify-center transition shrink-0"
+                    >${c.music ? '+' : '−'}</button>
+                </div>
+                ${c.music ? '' : `
+                    <div class="p-3.5 bg-indigo-50/70 space-y-2.5">
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="startMusicMode()" class="py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl text-xs shadow transition">
+                                🎵 啟動音樂投票
+                            </button>
+                            <button onclick="toggleMusicEditModal(true)" class="py-2.5 px-3 btn-secondary rounded-xl text-xs">
+                                🎼 編輯音樂題庫
+                            </button>
+                        </div>
+                        ${state.gamePhase === 'MUSIC' ? `
+                            <div class="p-2.5 bg-white rounded-xl border border-indigo-200 space-y-2">
+                                ${state.status === 'MUSIC_VOTE' ? `
+                                    <div class="text-xs font-bold text-slate-600">投票中（已投 ${Object.keys(state.musicVotes || {}).length} / ${playerCount} 人）</div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button onclick="musicAction('LOCK_AND_START')" class="py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs">✅ 鎖定最高票並開始</button>
+                                        <button onclick="musicAction('RESET_VOTE')" class="py-2 btn-secondary rounded-xl text-xs">🔄 重置投票</button>
+                                    </div>
+                                ` : `
+                                    <div class="grid grid-cols-3 gap-2">
+                                        <button onclick="sendMusicControl('PLAY', false)" class="py-2 bg-emerald-600 text-white font-black rounded-xl text-xs">▶ 播放</button>
+                                        <button onclick="sendMusicControl('PAUSE', false)" class="py-2 bg-amber-500 text-slate-900 font-black rounded-xl text-xs">⏸ 暫停</button>
+                                        <button onclick="sendMusicControl('REPLAY', false)" class="py-2 bg-slate-700 text-white font-black rounded-xl text-xs">↺ 重頭播</button>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button onclick="musicAction('READY')" class="py-2 bg-blue-600 text-white font-black rounded-xl text-xs">準備搶答</button>
+                                        <button onclick="musicAction('GO')" class="py-2 bg-red-600 text-white font-black rounded-xl text-xs">開放搶答</button>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button onclick="toggleRevealAnswer(true)" class="py-2 bg-purple-600 text-white font-black rounded-xl text-xs">👁 公布答案</button>
+                                        <button onclick="sendMusicControl('PLAY', true)" class="py-2 bg-indigo-700 text-white font-black rounded-xl text-xs">🎶 完整播放音樂</button>
+                                    </div>
+                                    <div class="grid grid-cols-3 gap-2">
+                                        <button onclick="musicAction('PREV')" class="py-1.5 btn-secondary rounded-xl text-xs">⬅ 上一首</button>
+                                        <button onclick="musicAction('NEXT')" class="py-1.5 btn-secondary rounded-xl text-xs">下一首 ➡</button>
+                                        <button onclick="musicAction('RESET_VOTE')" class="py-1.5 btn-secondary rounded-xl text-xs">重新投票</button>
+                                    </div>
+                                `}
                                 <button onclick="returnToRegularGame()" class="w-full py-2 btn-secondary rounded-xl text-xs">↩ 切回正規題目</button>
                             </div>
                         ` : ''}
