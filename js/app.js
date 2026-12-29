@@ -76,6 +76,12 @@ import { renderHostView } from "./view-host.js";
 import { renderConsoleView } from "./view-console.js";
 import { renderPlayerView } from "./view-player.js";
 import { renderModals, bindModalGlobals } from "./modals.js";
+import {
+    CLOUD_CATEGORIES,
+    listCloudPresets,
+    saveCloudPresetWithConfirm,
+    deleteCloudPresetWithConfirm
+} from "./cloud-library.js";
 
 function getSvgLogoHtml() {
     const tpl = document.getElementById('fst-logo-template');
@@ -365,6 +371,12 @@ window.toggleRevealAnswer = toggleRevealAnswer;
         renderFn();
     };
 
+    window.cloudLibrary = {
+        categories: CLOUD_CATEGORIES,
+        list: listCloudPresets,
+        saveWithConfirm: saveCloudPresetWithConfirm,
+        deleteWithConfirm: deleteCloudPresetWithConfirm
+    };
     bindModalGlobals(renderFn);
 }
 

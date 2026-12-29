@@ -32,6 +32,32 @@ function getDisplayCompanyRoster() {
     return getMergedCompanyRoster();
 }
 
+
+function renderCloudLibraryBar(category, label) {
+    const safeCat = escapeHtml(category);
+    const safeLabel = escapeHtml(label);
+    return `
+        <div class="mb-4 p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2" data-cloud-bar="${safeCat}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-black text-[#1e3a5f]">☁️ 雲端${safeLabel}庫（跨房號共用・需密碼 ${escapeHtml(state.consolePassword || 'FST20270122')}）</div>
+                <button type="button" onclick="cloudRefreshPresets('${safeCat}')" class="px-2.5 py-1 text-xs font-bold bg-white border border-slate-300 rounded-lg hover:bg-slate-100">↻ 重新載入清單</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+                <select id="cloud-preset-select-${safeCat}" class="md:col-span-5 px-2.5 py-1.5 text-xs border border-slate-300 rounded-xl bg-white">
+                    <option value="">— 選擇已存雲端版本 —</option>
+                </select>
+                <input id="cloud-preset-title-${safeCat}" type="text" placeholder="輸入雲端版本名稱（如：2027尾牙正式版）" class="md:col-span-4 px-2.5 py-1.5 text-xs border border-slate-300 rounded-xl bg-white" />
+                <div class="md:col-span-3 flex gap-1.5">
+                    <button type="button" onclick="cloudApplyPreset('${safeCat}')" class="flex-1 px-2.5 py-1.5 text-xs font-black bg-[#1e3a5f] text-white rounded-xl hover:bg-[#2563eb]">套用</button>
+                    <button type="button" onclick="cloudSavePreset('${safeCat}', '${safeLabel}')" class="flex-1 px-2.5 py-1.5 text-xs font-black bg-emerald-600 text-white rounded-xl hover:bg-emerald-700">存回雲端</button>
+                    <button type="button" onclick="cloudDeletePreset('${safeCat}', '${safeLabel}')" class="px-2 py-1.5 text-xs font-black bg-red-50 text-red-600 border border-red-200 rounded-xl hover:bg-red-600 hover:text-white">刪</button>
+                </div>
+            </div>
+            <div id="cloud-preset-status-${safeCat}" class="text-[11px] text-slate-500">尚未載入雲端清單（開啟視窗後可按「重新載入清單」或直接輸入名稱存回）。</div>
+        </div>
+    `;
+}
+
 export function renderModals() {
     const baseUrl = window.location.origin + window.location.pathname;
     const playerQrUrl = `${baseUrl}?room=${encodeURIComponent(state.roomCode)}&role=player`;
@@ -179,6 +205,7 @@ export function renderModals() {
                             <h3 class="text-lg font-black text-[#1e3a5f]">📝 編輯正規題庫（共 ${qList.length} 題・已勾選 <span class="text-emerald-600">${qList.filter(q => q.enabled !== false).length}</span> 題出題）</h3>
                             <p class="text-[11px] text-gray-500">勾選「啟用本題」才會出現在正式遊戲中，未勾選會保留為備用題；支持圖片與音訊網址</p>
                         </div>
+                    ${renderCloudLibraryBar("questions", "正規題庫")}
                         <button onclick="toggleEditModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
                     <div id="edit-q-list" class="overflow-y-auto space-y-4 pr-2 flex-1">
@@ -250,6 +277,7 @@ export function renderModals() {
                             <h3 class="text-lg font-black text-cyan-900">🧪 編輯測試題庫與偷跑罰分（共 ${tList.length} 題・已勾選 <span class="text-cyan-700">${tList.filter(q => q.enabled !== false).length}</span> 題）</h3>
                             <p class="text-[11px] text-gray-500">勾選「啟用本題」才會出現在測試階段，不影響正規題庫順序</p>
                         </div>
+                    ${renderCloudLibraryBar("testQuestions", "測試題庫")}
                         <button onclick="toggleTestEditModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
                     <div class="mb-3 p-3 bg-cyan-50 border border-cyan-200 rounded-xl flex items-center justify-between gap-3">
@@ -318,6 +346,7 @@ export function renderModals() {
                             <h3 class="text-lg font-black text-amber-900">⭐ 編輯加分題庫（共 ${bonusList.length} 題・已勾選 <span class="text-amber-700">${bonusList.filter(q => q.enabled !== false).length}</span> 題）</h3>
                             <p class="text-[11px] text-gray-500">勾選「啟用本題」才會出現在加分題階段｜A：四選一｜B：全公司點名｜C：桌號/組別</p>
                         </div>
+                    ${renderCloudLibraryBar("bonusQuestions", "加分題")}
                         <button onclick="toggleBonusEditModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
                     <div id="edit-bonus-list" class="overflow-y-auto space-y-4 pr-2 flex-1">
@@ -415,6 +444,7 @@ export function renderModals() {
                             <h3 class="text-lg font-black text-emerald-900">👥 在職人員名單管理（共 ${rosterList.length} 人）</h3>
                             <p class="text-[11px] text-gray-500">支持批次貼上（格式：部門,姓名,桌號 每行一筆）或逐筆編輯</p>
                         </div>
+                    ${renderCloudLibraryBar("roster", "人員名單")}
                         <button onclick="toggleRosterModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
                     <div class="mb-3 p-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2">
@@ -461,6 +491,7 @@ export function renderModals() {
                         <h3 class="text-lg font-black text-indigo-900">📜 編輯遊戲規則說明</h3>
                         <button onclick="toggleRulesModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
+                    ${renderCloudLibraryBar("gameRules", "遊戲規則")}
                     <div class="overflow-y-auto space-y-3 pr-2 flex-1 text-xs">
                         <div>
                             <label class="block font-black text-gray-700 mb-1">活動主標題</label>
@@ -521,6 +552,7 @@ export function renderModals() {
                                 目前大螢幕顯示：<span class="font-black ${state.displayVersion === 2 ? 'text-red-600' : 'text-[#2563eb]'}">${state.displayVersion === 2 ? '第二版（V2）' : '第一版（V1）'}</span>
                             </p>
                         </div>
+                    ${renderCloudLibraryBar("awards", "獎項設定")}
                         <button onclick="toggleAwardsModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
 
@@ -1063,4 +1095,143 @@ export function bindModalGlobals(renderFn) {
         await syncAwards();
         renderFn();
     };
+
+    function getCategoryDataForCloud(category) {
+        if (category === 'questions') return normalizeQuestions(state.questions, defaultQuestions);
+        if (category === 'testQuestions') return normalizeQuestions(state.testQuestions, defaultTestQuestions);
+        if (category === 'bonusQuestions') return normalizeBonusQuestions(state.bonusQuestions);
+        if (category === 'roster') return normalizeRoster(state.roster);
+        if (category === 'gameRules') return normalizeGameRules(state.gameRules);
+        if (category === 'awards') {
+            return {
+                awardsV1: normalizeAwards(state.awardsV1, defaultAwards),
+                awardsV2: normalizeAwards(state.awardsV2, defaultAwardsV2),
+                displayVersion: state.displayVersion === 2 ? 2 : 1
+            };
+        }
+        return null;
+    }
+
+    async function applyCategoryDataFromCloud(category, data) {
+        if (!data) return;
+        if (category === 'questions') {
+            state.questions = normalizeQuestions(data, defaultQuestions);
+            await syncQuestions();
+        } else if (category === 'testQuestions') {
+            state.testQuestions = normalizeQuestions(data, defaultTestQuestions);
+            await syncQuestions();
+        } else if (category === 'bonusQuestions') {
+            state.bonusQuestions = normalizeBonusQuestions(data);
+            await syncQuestions();
+        } else if (category === 'roster') {
+            state.roster = normalizeRoster(data);
+            await syncRoster();
+        } else if (category === 'gameRules') {
+            state.gameRules = normalizeGameRules(data);
+            await syncGameRules();
+        } else if (category === 'awards') {
+            state.awardsV1 = normalizeAwards(data.awardsV1 || data, defaultAwards);
+            state.awardsV2 = normalizeAwards(data.awardsV2 || data, defaultAwardsV2);
+            state.displayVersion = data.displayVersion === 2 ? 2 : 1;
+            state.awards = state.displayVersion === 2 ? state.awardsV2.slice() : state.awardsV1.slice();
+            await syncAwards();
+        }
+    }
+
+    window.cloudRefreshPresets = async (category) => {
+        const statusEl = document.getElementById(`cloud-preset-status-${category}`);
+        const selEl = document.getElementById(`cloud-preset-select-${category}`);
+        if (!window.cloudLibrary) return;
+        if (statusEl) statusEl.textContent = '讀取中...';
+        try {
+            const list = await window.cloudLibrary.list(category);
+            window.__cloudPresetsCache = window.__cloudPresetsCache || {};
+            window.__cloudPresetsCache[category] = list;
+            if (selEl) {
+                selEl.innerHTML = '<option value="">— 選擇已存雲端版本 —</option>' + list.map(item => {
+                    const dt = item.updatedAt ? new Date(item.updatedAt).toLocaleString() : '';
+                    return `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title || item.id)} (${escapeHtml(dt)})</option>`;
+                }).join('');
+            }
+            if (statusEl) statusEl.textContent = `已載入 ${list.length} 份雲端版本。`;
+        } catch (err) {
+            if (statusEl) statusEl.textContent = `讀取失敗：${err.message || err}`;
+        }
+    };
+
+    window.cloudSavePreset = async (category, label) => {
+        const selEl = document.getElementById(`cloud-preset-select-${category}`);
+        const titleEl = document.getElementById(`cloud-preset-title-${category}`);
+        const statusEl = document.getElementById(`cloud-preset-status-${category}`);
+        if (!window.cloudLibrary) return;
+        const presetId = selEl ? selEl.value : '';
+        const title = (titleEl && titleEl.value.trim()) || (selEl && selEl.selectedIndex > 0 ? selEl.options[selEl.selectedIndex].text.split(' (')[0] : '');
+        const data = getCategoryDataForCloud(category);
+        try {
+            const res = await window.cloudLibrary.saveWithConfirm({
+                category,
+                label,
+                presetId: presetId || undefined,
+                title,
+                data,
+                sourceRoom: state.roomCode
+            });
+            if (res.saved) {
+                if (statusEl) statusEl.textContent = `已存回雲端：${res.preset.title}`;
+                await window.cloudRefreshPresets(category);
+            } else if (statusEl) {
+                statusEl.textContent = res.reason === 'CANCELLED' ? '已取消存回雲端。' : '未完成存回雲端。';
+            }
+        } catch (err) {
+            if (statusEl) statusEl.textContent = `存回失敗：${err.message || err}`;
+            alert(`存回雲端失敗：${err.message || err}`);
+        }
+    };
+
+    window.cloudApplyPreset = async (category) => {
+        const selEl = document.getElementById(`cloud-preset-select-${category}`);
+        const statusEl = document.getElementById(`cloud-preset-status-${category}`);
+        const presetId = selEl ? selEl.value : '';
+        if (!presetId) {
+            alert('請先從下拉選單選擇一份雲端版本！');
+            return;
+        }
+        const cache = (window.__cloudPresetsCache && window.__cloudPresetsCache[category]) || [];
+        const found = cache.find(x => x.id === presetId);
+        if (!found || !found.data) {
+            alert('找不到該雲端版本資料，請先按「重新載入清單」。');
+            return;
+        }
+        if (!confirm(`確定要將雲端版本「${found.title || found.id}」套用至目前房號 ${state.roomCode} 嗎？`)) return;
+        await applyCategoryDataFromCloud(category, found.data);
+        if (statusEl) statusEl.textContent = `已套用「${found.title || found.id}」至房號 ${state.roomCode}。`;
+        renderFn();
+    };
+
+    window.cloudDeletePreset = async (category, label) => {
+        const selEl = document.getElementById(`cloud-preset-select-${category}`);
+        const statusEl = document.getElementById(`cloud-preset-status-${category}`);
+        const presetId = selEl ? selEl.value : '';
+        if (!presetId || !window.cloudLibrary) {
+            alert('請先選擇要刪除的雲端版本！');
+            return;
+        }
+        const cache = (window.__cloudPresetsCache && window.__cloudPresetsCache[category]) || [];
+        const found = cache.find(x => x.id === presetId);
+        try {
+            const ok = await window.cloudLibrary.deleteWithConfirm({
+                category,
+                label,
+                presetId,
+                title: found ? found.title : presetId
+            });
+            if (ok) {
+                if (statusEl) statusEl.textContent = '已刪除雲端版本。';
+                await window.cloudRefreshPresets(category);
+            }
+        } catch (err) {
+            alert(`刪除失敗：${err.message || err}`);
+        }
+    };
+
 }
