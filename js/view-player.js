@@ -38,9 +38,9 @@ function getShuffledOptionKeys(currentQ, identityKey, qIndex) {
 
 
 function renderMusicPlayerSection(ctx) {
-    const { currentQ, safeQIdx } = ctx;
-    const myKey = state.userProfile && state.userProfile.identityKey;
-    const myVote = myKey && state.musicVotes ? state.musicVotes[myKey] : null;
+    const { currentQ, safeQIdx } = (ctx || {});
+    const myKey = (state.userProfile && state.userProfile.identityKey) ? String(state.userProfile.identityKey) : '';
+    const myVote = (myKey && state.musicVotes && typeof state.musicVotes === 'object') ? state.musicVotes[myKey] : null;
 
     if (state.status === 'MUSIC_VOTE') {
         if (myVote) {

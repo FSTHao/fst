@@ -445,6 +445,15 @@ export function initFirebaseRoom() {
                     state.pendingBonusWinners = [];
                     state.voteSearch = '';
                     state.voteDeptFilter = 'ALL';
+                    if (state.status !== 'MUSIC_VOTE') {
+                        state.musicMyEra = '';
+                    }
+                }
+                if (state.gamePhase === 'MUSIC' && state.status === 'MUSIC_VOTE' && state.userProfile && state.userProfile.identityKey) {
+                    const myVoteObj = state.musicVotes ? state.musicVotes[state.userProfile.identityKey] : null;
+                    if (myVoteObj && myVoteObj.era && !state.musicMyEra) {
+                        state.musicMyEra = myVoteObj.era;
+                    }
                 }
 
                 scheduleRender();

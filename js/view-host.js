@@ -91,7 +91,7 @@ function renderMusicHostSection({ currentQ, safeQIdx, musicList }) {
 
     if (isVote) {
         return `
-        <div class="w-full max-w-4xl mx-auto p-6 bg-white/95 rounded-3xl shadow-xl border-2 border-indigo-200">
+        <div class="w-full p-6 bg-white/95 rounded-2xl shadow-md border-2 border-indigo-200">
             <div class="text-center mb-6">
                 <span class="inline-block px-4 py-1 rounded-full bg-indigo-100 text-indigo-700 font-black text-sm mb-2">🎵 音樂猜歌模式・第一階段投票</span>
                 <h2 class="text-3xl font-black text-slate-800">請用手機選擇「年代 ＋ 語言」</h2>
@@ -563,17 +563,19 @@ export function renderHostView({
                                     </div>
                                 </div>
                             </div>
+                        ` : (state.gamePhase === 'MUSIC' && state.status === 'MUSIC_VOTE') ? `
+                            ${renderMusicHostSection({ currentQ, safeQIdx, musicList })}
                         ` : `
                             <div class="glass-card border ${isBonusRound ? 'border-2 border-amber-500' : isTestRound ? 'border-2 border-teal-600' : 'border-slate-300'} rounded-2xl overflow-hidden shadow-md">
                                 ${stageInnerHtml}
                             </div>
                         `}
 
-                        ${subCards.length > 0 ? `
+                        ${(state.gamePhase === 'MUSIC' && state.status === 'MUSIC_VOTE') ? '' : (subCards.length > 0 ? `
                             <div class="grid ${subGridClass} gap-4">
                                 ${subCards.join('')}
                             </div>
-                        ` : ''}
+                        ` : '')}
                     </div>
 
                     ${hasRightCol ? `
@@ -585,8 +587,6 @@ export function renderHostView({
                 </main>
             `}
         </div>
-
-        ${state.gamePhase === 'MUSIC' ? renderMusicHostSection({ currentQ, safeQIdx, musicList }) : ''}
         ${state.showAwardsOnHost ? renderHostAwardsOverlay(awardList) : ''}
         ${modalsHtml}
     `;
