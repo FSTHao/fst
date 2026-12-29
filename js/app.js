@@ -32,6 +32,7 @@ import {
     applyHostFullscreenState,
     syncOnlinePresenceIfJoined,
     initFirebaseRoom,
+    setRoomCode,
     setDisplayVersion,
     selectAwardVersion,
     setTestFoulPenalty,
@@ -409,3 +410,12 @@ window.addEventListener('DOMContentLoaded', async () => {
         setTimeout(() => { syncOnlinePresenceIfJoined(); }, 350);
     }
 });
+
+window.setRoomCode = async (nextRoomCode) => {
+    await setRoomCode(nextRoomCode);
+};
+
+window.generateAndSetRoomCode = async () => {
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    await setRoomCode(code);
+};

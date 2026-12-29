@@ -457,12 +457,25 @@ export function withAssetVersion(url) {
     return `${trimmed}${sep}v=${ASSET_VERSION}`;
 }
 
-const roomCode = urlParams.get('room') || '8847';
-localStorage.setItem('party_room_code', roomCode);
+function resolveInitialRoomCode() {
+    const fromQuery = String(urlParams.get('room') || '').trim();
+    if (fromQuery) return fromQuery;
+    try {
+        const fromStorage = String(localStorage.getItem('party_room_code') || '').trim();
+        if (fromStorage) return fromStorage;
+    } catch (e) {}
+    return '';
+}
+
+const roomCode = resolveInitialRoomCode();
+if (roomCode) {
+    try { localStorage.setItem('party_room_code', roomCode); } catch (e) {}
+}
 
 const initialRole = urlParams.get('role') || 'host';
-export const authSessionKey = `fst_console_auth_${roomCode}`;
-export const savedProfileKey = `fst_player_profile_${roomCode}`;
+const roomKeySuffix = roomCode || 'none';
+export const authSessionKey = `fst_console_auth_${roomKeySuffix}`;
+export const savedProfileKey = `fst_player_profile_${roomKeySuffix}`;
 
 if (initialRole === 'player') {
     try { localStorage.removeItem(savedProfileKey); } catch (e) {}

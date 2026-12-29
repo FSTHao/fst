@@ -1,4 +1,4 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getDatabase, ref, set, onValue, get, update, remove, runTransaction, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import {
     firebaseConfig,
@@ -301,13 +301,31 @@ function forcePlayerBackToLogin() {
     state.pendingVoteValue = '';
 }
 
+let roomUnsubscribe = null;
+
+export function resetRoomListener() {
+    if (typeof roomUnsubscribe === 'function') {
+        try { roomUnsubscribe(); } catch (e) {}
+        roomUnsubscribe = null;
+    }
+    roomRef = null;
+    playerRef = null;
+    buzzesByIdCache = {};
+}
+
 export function initFirebaseRoom() {
+    if (!state.roomCode) {
+        resetRoomListener();
+        scheduleRender(true);
+        return;
+    }
     try {
-        const app = initializeApp(firebaseConfig);
+        const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
         db = getDatabase(app);
+        resetRoomListener();
         roomRef = ref(db, 'rooms/' + state.roomCode);
 
-        onValue(roomRef, (snapshot) => {
+        roomUnsubscribe = onValue(roomRef, (snapshot) => {
             const data = snapshot.val();
             if (data) {
                 const oldQIndex = state.currentQIndex;
@@ -1450,4 +1468,32 @@ export async function adjustPlayerScore(targetIdentityKey, playerName, deltaPoin
     });
     playSound(delta > 0 ? 'correct' : 'click');
     scheduleRender(true);
+}
+
+
+export async function setRoomCode(nextRoomCode) {
+    const clean = String(nextRoomCode || '').trim();
+    if (!clean) {
+        alert('請先輸入有效的房號！');
+        return false;
+    }
+    state.roomCode = clean;
+    try {
+        localStorage.setItem('party_room_code', clean);
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', clean);
+        window.history.replaceState({}, '', url.toString());
+    } catch (e) {}
+
+    if (typeof forcePlayerBackToLogin === 'function') {
+        forcePlayerBackToLogin();
+    }
+    state.isConsoleAuthenticated = false;
+    try {
+        state.isConsoleAuthenticated = sessionStorage.getItem(`fst_console_auth_${clean}`) === '1';
+    } catch (e) {}
+
+    initFirebaseRoom();
+    renderCallback();
+    return true;
 }
