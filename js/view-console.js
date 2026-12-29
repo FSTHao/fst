@@ -372,7 +372,7 @@ export function renderConsoleView({
                                 ` : `
                                     <div class="grid grid-cols-3 gap-2">
                                         <button onclick="sendMusicControl('PLAY', false)" class="py-2 bg-emerald-600 text-white font-black rounded-xl text-xs">▶ 播放</button>
-                                        <button onclick="sendMusicControl('PAUSE', false)" class="py-2 bg-amber-500 text-slate-900 font-black rounded-xl text-xs">⏸ 暫停</button>
+                                        <button onclick="sendMusicControl('PAUSE')" class="py-2 bg-amber-500 text-slate-900 font-black rounded-xl text-xs">⏸ 暫停</button>
                                         <button onclick="sendMusicControl('REPLAY', false)" class="py-2 bg-slate-700 text-white font-black rounded-xl text-xs">↺ 重頭播</button>
                                     </div>
                                     <div class="grid grid-cols-2 gap-2">
@@ -380,7 +380,7 @@ export function renderConsoleView({
                                         <button onclick="musicAction('GO')" class="py-2 bg-red-600 text-white font-black rounded-xl text-xs">開放搶答</button>
                                     </div>
                                     <div class="grid grid-cols-2 gap-2">
-                                        <button onclick="toggleRevealAnswer(true)" class="py-2 bg-purple-600 text-white font-black rounded-xl text-xs">👁 公布答案</button>
+                                        <button onclick="toggleRevealAnswer()" class="py-2 ${state.answerRevealed ? 'bg-slate-600 hover:bg-slate-700' : 'bg-purple-600 hover:bg-purple-700'} text-white font-black rounded-xl text-xs">${state.answerRevealed ? '🙈 隱藏答案' : '👁 公布答案'}</button>
                                         <button onclick="sendMusicControl('PLAY', true)" class="py-2 bg-indigo-700 text-white font-black rounded-xl text-xs">🎶 完整播放音樂</button>
                                     </div>
                                     <div class="grid grid-cols-3 gap-2">

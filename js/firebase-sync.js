@@ -41,7 +41,7 @@ function scheduleRender(force = false) {
         renderCallback();
         return;
     }
-    const isHotBuzzPhase = (state.role === 'player' && (state.gamePhase === 'PLAYING' || state.gamePhase === 'TEST') && state.status === 'GO' && state.myChoice === null && !state.isFouled);
+    const isHotBuzzPhase = (state.role === 'player' && (state.gamePhase === 'PLAYING' || state.gamePhase === 'TEST' || state.gamePhase === 'MUSIC') && state.status === 'GO' && state.myChoice === null && !state.isFouled);
     const minGap = isHotBuzzPhase ? 250 : 60;
     const elapsed = Date.now() - lastRenderAt;
     if (elapsed >= minGap) {
@@ -216,6 +216,7 @@ function hasOpenModal() {
         state.showEditModal ||
         state.showTestEditModal ||
         state.showBonusEditModal ||
+        state.showMusicEditModal ||
         state.showRosterModal ||
         state.showRulesModal ||
         state.showAwardsModal ||
@@ -411,7 +412,7 @@ export function initFirebaseRoom() {
                 if (data.testQuestions && !state.showTestEditModal) {
                     state.testQuestions = normalizeQuestions(data.testQuestions, defaultTestQuestions);
                 }
-                if (Array.isArray(data.musicQuestions)) {
+                if (Array.isArray(data.musicQuestions) && !state.showMusicEditModal) {
                     state.musicQuestions = normalizeMusicQuestions(data.musicQuestions);
                 }
                 if (typeof data.musicEraFilter === 'string') state.musicEraFilter = data.musicEraFilter;
@@ -713,8 +714,12 @@ export async function playerSelectOption(optionKey) {
 
     const now = Date.now();
     const isTest = state.gamePhase === 'TEST';
-    const qList = isTest ? getCurrentTestList() : getCurrentRegularList();
-    const currentQ = qList[state.currentQIndex] || qList[0];
+    const isMusic = state.gamePhase === 'MUSIC';
+    const qList = isMusic ? getCurrentMusicList() : (isTest ? getCurrentTestList() : getCurrentRegularList());
+    const localLen = Math.max(1, qList.length);
+    const rawIdxLocal = Number.isInteger(state.currentQIndex) ? state.currentQIndex : 0;
+    const safeIdxLocal = ((rawIdxLocal % localLen) + localLen) % localLen;
+    let currentQ = qList[safeIdxLocal] || qList[0];
     const idKey = state.userProfile.identityKey;
 
     if (db && roomRef) {
@@ -722,11 +727,41 @@ export async function playerSelectOption(optionKey) {
         const data = snap.val() || {};
         if (data.gamePhase !== 'PLAYING' && data.gamePhase !== 'TEST' && data.gamePhase !== 'MUSIC') return;
         const isTestRemote = data.gamePhase === 'TEST';
+        const isMusicRemote = data.gamePhase === 'MUSIC';
         const statusRemote = data.status;
         const startTimeRemote = data.startTime || now;
         const penaltyRemote = isTestRemote ? normalizeTestFoulPenalty(data.testFoulPenalty) : 0;
 
         if (statusRemote !== 'READY' && statusRemote !== 'GO') return;
+
+        let remoteQList = qList;
+        if (isMusicRemote) {
+            const allM = normalizeMusicQuestions(Array.isArray(data.musicQuestions) ? data.musicQuestions : state.musicQuestions);
+            const enabledM = allM.filter(q => q.enabled !== false);
+            const baseM = enabledM.length > 0 ? enabledM : allM;
+            const eraF = (typeof data.musicEraFilter === 'string') ? data.musicEraFilter : state.musicEraFilter;
+            const langF = (typeof data.musicLangFilter === 'string') ? data.musicLangFilter : state.musicLangFilter;
+            if (eraF && langF) {
+                const matchedM = baseM.filter(q => q.era === eraF && q.lang === langF);
+                remoteQList = matchedM.length > 0 ? matchedM : baseM;
+            } else {
+                remoteQList = baseM;
+            }
+        } else if (isTestRemote) {
+            const allT = normalizeQuestions(data.testQuestions || state.testQuestions, defaultTestQuestions);
+            const enabledT = allT.filter(q => q.enabled !== false);
+            remoteQList = enabledT.length > 0 ? enabledT : allT;
+        } else if (Array.isArray(data.activeQuestions) && data.activeQuestions.length > 0) {
+            remoteQList = normalizeQuestions(data.activeQuestions);
+        } else {
+            const allR = normalizeQuestions(data.questions || state.questions);
+            const enabledR = allR.filter(q => q.enabled !== false);
+            remoteQList = enabledR.length > 0 ? enabledR : allR;
+        }
+        const remoteLen = Math.max(1, remoteQList.length);
+        const rawIdxRemote = Number.isInteger(data.currentQIndex) ? data.currentQIndex : rawIdxLocal;
+        const safeIdxRemote = ((rawIdxRemote % remoteLen) + remoteLen) % remoteLen;
+        currentQ = remoteQList[safeIdxRemote] || currentQ;
 
         const buzzEntryRef = ref(db, `rooms/${state.roomCode}/buzzesById/${idKey}`);
         let accepted = false;
@@ -1655,21 +1690,30 @@ export async function musicAction(action) {
         playSound('click');
     } else if (action === 'RESET_VOTE') {
         updates.status = 'MUSIC_VOTE';
+        updates.currentQIndex = 0;
+        updates.startTime = 0;
+        updates.buzzes = null;
+        updates.buzzesById = null;
         updates.musicVotes = null;
         updates.musicEraFilter = '';
         updates.musicLangFilter = '';
         updates.answerRevealed = false;
+        updates.musicControl = { action: 'PAUSE', useFull: false, nonce: Date.now() };
         state.musicMyEra = '';
         playSound('click');
     }
     await update(roomRef, updates);
 }
 
-export async function sendMusicControl(action, useFull = false) {
+export async function sendMusicControl(action, useFull = null) {
     if (!db || !roomRef) return;
+    const nextAction = String(action || 'PAUSE');
+    const resolvedUseFull = (typeof useFull === 'boolean')
+        ? useFull
+        : Boolean(state.musicControl && state.musicControl.useFull);
     const ctrl = {
-        action: String(action || 'PAUSE'),
-        useFull: Boolean(useFull),
+        action: nextAction,
+        useFull: resolvedUseFull,
         nonce: Date.now() + Math.floor(Math.random() * 1000)
     };
     state.musicControl = ctrl;

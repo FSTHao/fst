@@ -413,20 +413,61 @@ function renderApp() {
         viewHtml = renderHostView(ctx);
     }
 
+    const prevHostAudio = (state.role === 'host') ? document.getElementById('host-music-player') : null;
+    const keepHostAudio = Boolean(prevHostAudio && state.gamePhase === 'MUSIC' && state.status !== 'MUSIC_VOTE');
+    const prevHostAudioSrc = prevHostAudio ? (prevHostAudio.getAttribute('src') || '') : '';
+    const prevHostAudioPlaying = Boolean(keepHostAudio && prevHostAudio && !prevHostAudio.paused);
+    const prevHostAudioTime = keepHostAudio && prevHostAudio ? prevHostAudio.currentTime : 0;
+    if (prevHostAudio && !keepHostAudio) {
+        try { prevHostAudio.pause(); } catch (e) {}
+    }
+
     app.innerHTML = viewHtml;
     bindGlobalHandlers(renderApp);
 
-    if (state.role === 'host' && state.gamePhase === 'MUSIC') {
-        const audioEl = document.getElementById('host-music-player');
+    if (state.role === 'host' && state.gamePhase === 'MUSIC' && state.status !== 'MUSIC_VOTE') {
+        let audioEl = document.getElementById('host-music-player');
+        let srcChanged = false;
+        if (audioEl && keepHostAudio && prevHostAudio) {
+            const nextSrc = audioEl.getAttribute('src') || '';
+            const nextNonce = audioEl.getAttribute('data-nonce') || '0';
+            const nextAction = audioEl.getAttribute('data-action') || 'PAUSE';
+            if (nextSrc !== prevHostAudioSrc) {
+                srcChanged = true;
+                try { prevHostAudio.pause(); } catch (e) {}
+                if (nextSrc) {
+                    prevHostAudio.setAttribute('src', nextSrc);
+                } else {
+                    prevHostAudio.removeAttribute('src');
+                }
+                try { prevHostAudio.load(); } catch (e) {}
+            }
+            prevHostAudio.setAttribute('data-nonce', nextNonce);
+            prevHostAudio.setAttribute('data-action', nextAction);
+            if (audioEl.parentNode) {
+                audioEl.parentNode.replaceChild(prevHostAudio, audioEl);
+            }
+            audioEl = prevHostAudio;
+        }
         const ctrl = state.musicControl || {};
+        const activeSrc = audioEl ? (audioEl.getAttribute('src') || '') : '';
         if (audioEl && ctrl.nonce && window._lastMusicNonce !== ctrl.nonce) {
             window._lastMusicNonce = ctrl.nonce;
-            if (ctrl.action === 'PLAY') {
+            if (ctrl.action === 'PLAY' && activeSrc) {
                 audioEl.play().catch(() => {});
             } else if (ctrl.action === 'PAUSE') {
                 audioEl.pause();
-            } else if (ctrl.action === 'REPLAY') {
-                audioEl.currentTime = 0;
+            } else if (ctrl.action === 'REPLAY' && activeSrc) {
+                try { audioEl.currentTime = 0; } catch (e) {}
+                audioEl.play().catch(() => {});
+            }
+        } else if (audioEl && keepHostAudio && !srcChanged && prevHostAudioPlaying && activeSrc) {
+            try {
+                if (Math.abs(audioEl.currentTime - prevHostAudioTime) > 0.25) {
+                    audioEl.currentTime = prevHostAudioTime;
+                }
+            } catch (e) {}
+            if (audioEl.paused) {
                 audioEl.play().catch(() => {});
             }
         }

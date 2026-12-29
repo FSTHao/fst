@@ -270,7 +270,7 @@ export function normalizeMusicQuestions(list) {
             C: (q.options && q.options.C) || '選項 C',
             D: (q.options && q.options.D) || '選項 D'
         },
-        correctOption: ['A', 'B', 'C', 'D'].includes(q.correctOption) ? q.correctOption : 'A'
+        correctOption: ['A', 'B', 'C', 'D'].includes(q.correctOption) ? q.correctOption : (['A', 'B', 'C', 'D'].includes(q.answer) ? q.answer : 'A')
     }));
 }
 

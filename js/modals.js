@@ -501,8 +501,8 @@ export function renderModals() {
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-fuchsia-200/70">
                                     <span class="text-[11px] font-bold text-gray-700">正確答案：</span>
-                                    <select data-mq-idx="${idx}" data-field="answer" class="bg-white border border-fuchsia-300 rounded-lg px-2.5 py-1 text-xs font-black text-fuchsia-900">
-                                        ${['A', 'B', 'C', 'D'].map(k => `<option value="${k}" ${(mq.answer || 'A') === k ? 'selected' : ''}>選項 ${k}</option>`).join('')}
+                                    <select data-mq-idx="${idx}" data-field="correctOption" class="bg-white border border-fuchsia-300 rounded-lg px-2.5 py-1 text-xs font-black text-fuchsia-900">
+                                        ${['A', 'B', 'C', 'D'].map(k => `<option value="${k}" ${(mq.correctOption || mq.answer || 'A') === k ? 'selected' : ''}>選項 ${k}</option>`).join('')}
                                     </select>
                                 </div>
                             </div>
@@ -684,7 +684,7 @@ export function renderModals() {
                 <div class="bg-white border-2 border-[#1e3a5f] rounded-3xl p-6 max-w-2xl w-full shadow-2xl relative">
                     <button type="button" onclick="toggleCloudBundleModal(false)" class="absolute top-4 right-4 text-gray-400 hover:text-gray-900 font-black">✕</button>
                     <h3 class="text-lg font-black text-[#1e3a5f] mb-1">☁️ 雲端完整活動套件</h3>
-                    <p class="text-xs text-gray-500 mb-4">存入與套用皆包含總覽內所有設定（正規題庫、測試題庫與罰分、加分題、人員名單、遊戲規則、獎項 V1/V2）</p>
+                    <p class="text-xs text-gray-500 mb-4">存入與套用皆包含總覽內所有設定（正規題庫、測試題庫與罰分、加分題、音樂題庫、人員名單、遊戲規則、獎項 V1/V2）</p>
                     ${renderCloudLibraryBar("bundle", "完整活動套件")}
                     <div class="flex justify-end mt-4">
                         <button type="button" onclick="toggleCloudBundleModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">關閉</button>
@@ -763,7 +763,60 @@ export function bindModalGlobals(renderFn) {
         renderFn();
     };
 
+    const modalSnapshots = {};
+    const deepClone = (obj) => {
+        try { return JSON.parse(JSON.stringify(obj)); } catch (_) { return obj; }
+    };
+    const saveSnapshot = (key) => {
+        if (key === 'questions') modalSnapshots.questions = deepClone(state.questions);
+        else if (key === 'test') {
+            modalSnapshots.test = deepClone(state.testQuestions);
+            modalSnapshots.testFoulPenalty = state.testFoulPenalty;
+        } else if (key === 'bonus') modalSnapshots.bonus = deepClone(state.bonusQuestions);
+        else if (key === 'music') modalSnapshots.music = deepClone(state.musicQuestions);
+        else if (key === 'roster') modalSnapshots.roster = deepClone(state.roster);
+        else if (key === 'rules') modalSnapshots.rules = deepClone(state.gameRules);
+        else if (key === 'awards') {
+            modalSnapshots.awardsV1 = deepClone(state.awardsV1);
+            modalSnapshots.awardsV2 = deepClone(state.awardsV2);
+        }
+    };
+    const restoreSnapshot = (key) => {
+        if (key === 'questions' && modalSnapshots.questions !== undefined) {
+            state.questions = modalSnapshots.questions;
+            delete modalSnapshots.questions;
+        } else if (key === 'test' && modalSnapshots.test !== undefined) {
+            state.testQuestions = modalSnapshots.test;
+            state.testFoulPenalty = modalSnapshots.testFoulPenalty;
+            delete modalSnapshots.test;
+            delete modalSnapshots.testFoulPenalty;
+        } else if (key === 'bonus' && modalSnapshots.bonus !== undefined) {
+            state.bonusQuestions = modalSnapshots.bonus;
+            delete modalSnapshots.bonus;
+        } else if (key === 'music' && modalSnapshots.music !== undefined) {
+            state.musicQuestions = modalSnapshots.music;
+            delete modalSnapshots.music;
+        } else if (key === 'roster' && modalSnapshots.roster !== undefined) {
+            state.roster = modalSnapshots.roster;
+            delete modalSnapshots.roster;
+        } else if (key === 'rules' && modalSnapshots.rules !== undefined) {
+            state.gameRules = modalSnapshots.rules;
+            delete modalSnapshots.rules;
+        } else if (key === 'awards' && modalSnapshots.awardsV1 !== undefined) {
+            state.awardsV1 = modalSnapshots.awardsV1;
+            state.awardsV2 = modalSnapshots.awardsV2;
+            delete modalSnapshots.awardsV1;
+            delete modalSnapshots.awardsV2;
+        }
+    };
+    const clearSnapshot = (key) => {
+        if (key === 'test') { delete modalSnapshots.test; delete modalSnapshots.testFoulPenalty; }
+        else if (key === 'awards') { delete modalSnapshots.awardsV1; delete modalSnapshots.awardsV2; }
+        else { delete modalSnapshots[key]; }
+    };
+
     window.openHubSubModal = (sub) => {
+        saveSnapshot(sub);
         state.showEditorHubModal = false;
         if (sub === 'questions') state.showEditModal = true;
         else if (sub === 'test') state.showTestEditModal = true;
@@ -780,7 +833,10 @@ export function bindModalGlobals(renderFn) {
 
     // 正規題庫編輯
     window.toggleEditModal = (show) => {
-        state.showEditModal = typeof show === 'boolean' ? show : !state.showEditModal;
+        const next = typeof show === 'boolean' ? show : !state.showEditModal;
+        if (next && !state.showEditModal) saveSnapshot('questions');
+        else if (!next && state.showEditModal) restoreSnapshot('questions');
+        state.showEditModal = next;
         renderFn();
     };
 
@@ -857,6 +913,7 @@ export function bindModalGlobals(renderFn) {
 
     window.saveRegularQuestions = async () => {
         const list = normalizeQuestions(collectRegularQFromDom());
+        clearSnapshot('questions');
         state.questions = list;
         state.activeQuestions = null;
         state.showEditModal = false;
@@ -866,7 +923,10 @@ export function bindModalGlobals(renderFn) {
 
     // 測試題庫編輯
     window.toggleTestEditModal = (show) => {
-        state.showTestEditModal = typeof show === 'boolean' ? show : !state.showTestEditModal;
+        const next = typeof show === 'boolean' ? show : !state.showTestEditModal;
+        if (next && !state.showTestEditModal) saveSnapshot('test');
+        else if (!next && state.showTestEditModal) restoreSnapshot('test');
+        state.showTestEditModal = next;
         renderFn();
     };
 
@@ -932,6 +992,7 @@ export function bindModalGlobals(renderFn) {
 
     window.saveTestQuestions = async () => {
         const list = normalizeQuestions(collectTestQFromDom(), defaultTestQuestions);
+        clearSnapshot('test');
         state.testQuestions = list;
         state.showTestEditModal = false;
         await syncQuestions('TEST');
@@ -940,7 +1001,10 @@ export function bindModalGlobals(renderFn) {
 
     // 加分題庫編輯
     window.toggleBonusEditModal = (show) => {
-        state.showBonusEditModal = typeof show === 'boolean' ? show : !state.showBonusEditModal;
+        const next = typeof show === 'boolean' ? show : !state.showBonusEditModal;
+        if (next && !state.showBonusEditModal) saveSnapshot('bonus');
+        else if (!next && state.showBonusEditModal) restoreSnapshot('bonus');
+        state.showBonusEditModal = next;
         renderFn();
     };
 
@@ -1027,6 +1091,7 @@ export function bindModalGlobals(renderFn) {
 
     window.saveBonusQuestions = async () => {
         const list = normalizeBonusQuestions(collectBonusQFromDom());
+        clearSnapshot('bonus');
         state.bonusQuestions = list;
         state.showBonusEditModal = false;
         await syncQuestions('BONUS');
@@ -1035,7 +1100,10 @@ export function bindModalGlobals(renderFn) {
 
     // 音樂題庫編輯
     window.toggleMusicEditModal = (show) => {
-        state.showMusicEditModal = typeof show === 'boolean' ? show : !state.showMusicEditModal;
+        const next = typeof show === 'boolean' ? show : !state.showMusicEditModal;
+        if (next && !state.showMusicEditModal) saveSnapshot('music');
+        else if (!next && state.showMusicEditModal) restoreSnapshot('music');
+        state.showMusicEditModal = next;
         renderFn();
     };
 
@@ -1089,7 +1157,7 @@ export function bindModalGlobals(renderFn) {
             audioUrl: "",
             fullAudioUrl: "",
             options: { A: "選項 A", B: "選項 B", C: "選項 C", D: "選項 D" },
-            answer: "A"
+            correctOption: "A"
         });
         state.musicQuestions = list;
         renderFn();
@@ -1111,6 +1179,7 @@ export function bindModalGlobals(renderFn) {
 
     window.saveMusicQuestions = async () => {
         const list = normalizeMusicQuestions(collectMusicQFromDom());
+        clearSnapshot('music');
         state.musicQuestions = list;
         state.showMusicEditModal = false;
         await syncQuestions('MUSIC');
@@ -1119,7 +1188,10 @@ export function bindModalGlobals(renderFn) {
 
     // 名單編輯
     window.toggleRosterModal = (show) => {
-        state.showRosterModal = typeof show === 'boolean' ? show : !state.showRosterModal;
+        const next = typeof show === 'boolean' ? show : !state.showRosterModal;
+        if (next && !state.showRosterModal) saveSnapshot('roster');
+        else if (!next && state.showRosterModal) restoreSnapshot('roster');
+        state.showRosterModal = next;
         renderFn();
     };
 
@@ -1178,6 +1250,7 @@ export function bindModalGlobals(renderFn) {
 
     window.saveRosterList = async () => {
         const list = normalizeRoster(collectRosterFromDom());
+        clearSnapshot('roster');
         state.roster = list;
         state.showRosterModal = false;
         await syncRoster();
@@ -1186,7 +1259,10 @@ export function bindModalGlobals(renderFn) {
 
     // 遊戲規則編輯
     window.toggleRulesModal = (show) => {
-        state.showRulesModal = typeof show === 'boolean' ? show : !state.showRulesModal;
+        const next = typeof show === 'boolean' ? show : !state.showRulesModal;
+        if (next && !state.showRulesModal) saveSnapshot('rules');
+        else if (!next && state.showRulesModal) restoreSnapshot('rules');
+        state.showRulesModal = next;
         renderFn();
     };
 
@@ -1197,6 +1273,7 @@ export function bindModalGlobals(renderFn) {
     };
 
     window.saveGameRulesModal = async () => {
+        clearSnapshot('rules');
         state.gameRules = normalizeGameRules({
             title: document.getElementById('rule-title')?.value,
             scoringRule: document.getElementById('rule-scoring')?.value,
@@ -1216,8 +1293,11 @@ export function bindModalGlobals(renderFn) {
     // 獎項名次編輯（支援 V1 / V2 分開編輯）
     window.toggleAwardsModal = (show) => {
         const nextShow = typeof show === 'boolean' ? show : !state.showAwardsModal;
-        if (nextShow) {
+        if (nextShow && !state.showAwardsModal) {
+            saveSnapshot('awards');
             state.editingAwardsVersion = state.displayVersion === 2 ? 2 : 1;
+        } else if (!nextShow && state.showAwardsModal) {
+            restoreSnapshot('awards');
         }
         state.showAwardsModal = nextShow;
         renderFn();
@@ -1282,6 +1362,7 @@ export function bindModalGlobals(renderFn) {
 
     window.saveAwardsModal = async () => {
         collectAwardsFromDom();
+        clearSnapshot('awards');
         state.showAwardsModal = false;
         await syncAwards();
         renderFn();

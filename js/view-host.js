@@ -116,31 +116,33 @@ function renderMusicHostSection({ currentQ, safeQIdx, musicList }) {
         </div>`;
     }
 
+    const safeMusicQ = currentQ || { question: '尚未設定音樂題目', options: {} };
     const useFull = Boolean(state.musicControl && state.musicControl.useFull);
-    const activeSrc = useFull ? (currentQ.fullAudioUrl || currentQ.audioUrl || '') : (currentQ.audioUrl || '');
+    const activeSrc = useFull ? (safeMusicQ.fullAudioUrl || safeMusicQ.audioUrl || '') : (safeMusicQ.audioUrl || '');
     const dirLabel = (state.musicEraFilter && state.musicLangFilter)
         ? `${state.musicEraFilter}・${state.musicLangFilter}`
         : '全部音樂題';
 
     return `
-    <div class="w-full max-w-4xl mx-auto p-6 bg-white/95 rounded-3xl shadow-xl border-2 border-indigo-200">
+    <div class="w-full p-6 bg-white/95 rounded-2xl shadow-md border-2 border-indigo-200">
         <div class="flex items-center justify-between mb-4">
             <span class="px-3 py-1 rounded-full bg-indigo-600 text-white font-black text-sm">🎵 音樂猜歌・${dirLabel}</span>
             <span class="text-slate-500 font-black">第 ${safeQIdx + 1} / ${Math.max(1, musicList.length)} 題</span>
         </div>
-        <h2 class="text-2xl md:text-3xl font-black text-slate-900 mb-4 text-center">${escapeHtml(currentQ.question || '')}</h2>
+        <h2 class="text-2xl md:text-3xl font-black text-slate-900 mb-4 text-center">${escapeHtml(safeMusicQ.question || '')}</h2>
         <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 mb-5">
             <div class="text-xs font-black text-indigo-700 mb-2">${useFull ? '🎶 完整版音樂播放中' : '🎧 題目剪輯播放區（由控制台遠端控制播放／暫停）'}</div>
-            <audio id="host-music-player" controls src="${escapeHtml(activeSrc)}" data-nonce="${(state.musicControl && state.musicControl.nonce) || 0}" data-action="${(state.musicControl && state.musicControl.action) || 'PAUSE'}" class="w-full h-10"></audio>
+            <audio id="host-music-player" controls preload="metadata" ${activeSrc ? `src="${escapeHtml(activeSrc)}"` : ''} data-nonce="${(state.musicControl && state.musicControl.nonce) || 0}" data-action="${(state.musicControl && state.musicControl.action) || 'PAUSE'}" class="w-full h-10"></audio>
+            ${!activeSrc ? '<div class="text-xs text-amber-700 font-bold mt-2">⚠️ 本題尚未設定音檔網址，請至控制台「編輯音樂題庫」填入。</div>' : ''}
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             ${['A','B','C','D'].map(k => {
-                const isAns = state.answerRevealed && currentQ.correctOption === k;
+                const isAns = state.answerRevealed && safeMusicQ.correctOption === k;
                 const cls = isAns ? 'bg-emerald-500 text-white border-emerald-600 ring-4 ring-emerald-200' : 'bg-white text-slate-800 border-slate-200';
                 return `
                 <div class="p-4 rounded-2xl border-2 ${cls} font-black text-xl flex items-center gap-3">
                     <span class="w-9 h-9 rounded-full flex items-center justify-center ${isAns ? 'bg-white text-emerald-600' : 'bg-indigo-100 text-indigo-700'}">${k}</span>
-                    <span>${escapeHtml((currentQ.options && currentQ.options[k]) || '')}</span>
+                    <span>${escapeHtml((safeMusicQ.options && safeMusicQ.options[k]) || '')}</span>
                 </div>`;
             }).join('')}
         </div>
@@ -427,8 +429,8 @@ export function renderHostView({
                             <span class="text-gray-300">|</span>
                             <span class="text-gray-900 font-bold whitespace-nowrap">👥 在線人數: ${playerCount} 人</span>
                             <span class="text-gray-300">|</span>
-                            <span class="font-black whitespace-nowrap ${isEnded ? 'text-red-600' : isTestRound ? 'text-teal-700' : isBonusRound ? 'text-amber-600' : isLobby ? 'text-[#1e3a5f]' : state.status === 'GO' ? 'text-red-600' : state.status === 'READY' ? 'text-[#2563eb]' : 'text-gray-500'}">
-                                ${isEnded ? '🏆 遊戲結束・頒獎典禮' : isTestRound ? '🧪 測試題模式' : isBonusRulesView ? '⭐ 加分題規則說明待命' : isBonusRound ? `⭐ 加分題投票（${bonusModeLabel}・+${currentBonusPoints}分）` : isLobby ? '📜 遊戲規則待命' : state.status === 'GO' ? '🔴 開放搶答中' : state.status === 'READY' ? '🔒 預告準備中' : '⏸ 等待出題'}
+                            <span class="font-black whitespace-nowrap ${isEnded ? 'text-red-600' : isTestRound ? 'text-teal-700' : isBonusRound ? 'text-amber-600' : state.gamePhase === 'MUSIC' ? (state.status === 'GO' ? 'text-red-600' : state.status === 'READY' ? 'text-[#2563eb]' : 'text-indigo-700') : isLobby ? 'text-[#1e3a5f]' : state.status === 'GO' ? 'text-red-600' : state.status === 'READY' ? 'text-[#2563eb]' : 'text-gray-500'}">
+                                ${isEnded ? '🏆 遊戲結束・頒獎典禮' : isTestRound ? '🧪 測試題模式' : isBonusRulesView ? '⭐ 加分題規則說明待命' : isBonusRound ? `⭐ 加分題投票（${bonusModeLabel}・+${currentBonusPoints}分）` : state.gamePhase === 'MUSIC' ? (state.status === 'MUSIC_VOTE' ? '🎵 音樂猜歌・類型投票中' : state.status === 'GO' ? '🎵 音樂猜歌・開放搶答中' : state.status === 'READY' ? '🎵 音樂猜歌・預告準備中' : '🎵 音樂猜歌模式') : isLobby ? '📜 遊戲規則待命' : state.status === 'GO' ? '🔴 開放搶答中' : state.status === 'READY' ? '🔒 預告準備中' : '⏸ 等待出題'}
                             </span>
                         </p>
                     </div>
@@ -563,7 +565,7 @@ export function renderHostView({
                                     </div>
                                 </div>
                             </div>
-                        ` : (state.gamePhase === 'MUSIC' && state.status === 'MUSIC_VOTE') ? `
+                        ` : state.gamePhase === 'MUSIC' ? `
                             ${renderMusicHostSection({ currentQ, safeQIdx, musicList })}
                         ` : `
                             <div class="glass-card border ${isBonusRound ? 'border-2 border-amber-500' : isTestRound ? 'border-2 border-teal-600' : 'border-slate-300'} rounded-2xl overflow-hidden shadow-md">
@@ -571,11 +573,11 @@ export function renderHostView({
                             </div>
                         `}
 
-                        ${(state.gamePhase === 'MUSIC' && state.status === 'MUSIC_VOTE') ? '' : (subCards.length > 0 ? `
+                        ${subCards.length > 0 ? `
                             <div class="grid ${subGridClass} gap-4">
                                 ${subCards.join('')}
                             </div>
-                        ` : '')}
+                        ` : ''}
                     </div>
 
                     ${hasRightCol ? `

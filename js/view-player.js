@@ -76,15 +76,50 @@ function renderMusicPlayerSection(ctx) {
         </div>`;
     }
 
+    const safeMusicQ = currentQ || { question: '尚未設定音樂題目', options: {} };
+    if (state.isFouled) {
+        return `
+        <div class="glass-card border-2 border-red-600 rounded-3xl p-8 text-center shadow-xl space-y-3">
+            <div class="w-24 h-24 rounded-full bg-red-600 text-white flex items-center justify-center mx-auto"><span class="text-4xl font-black">✕</span></div>
+            <div class="text-red-600 font-black text-xl">偷跑無效！</div>
+            <p class="text-xs text-gray-600 font-bold">主持人尚未開放搶答，本題計 0 分</p>
+        </div>`;
+    }
+    if (state.myChoice !== null) {
+        return `
+        <div class="glass-card border-2 ${state.myScoreEarned > 0 ? 'border-red-600' : 'border-indigo-600'} rounded-3xl p-7 text-center shadow-xl space-y-3">
+            <div class="w-20 h-20 rounded-full ${state.myScoreEarned > 0 ? 'bg-red-600 text-white' : 'bg-indigo-600 text-white'} flex items-center justify-center mx-auto shadow-md">
+                <span class="text-3xl font-black">${escapeHtml(state.myChoice)}</span>
+            </div>
+            <div class="text-gray-900 font-black text-lg">已送出選項 ${escapeHtml(state.myChoice)}！</div>
+            <div class="text-sm font-mono font-black text-red-600">作答時間：${Number(state.myBuzzTime || 0).toFixed(3)} 秒</div>
+            <div class="inline-block px-4 py-1.5 rounded-full text-xs font-black ${state.myScoreEarned > 0 ? 'bg-red-600 text-white' : 'bg-slate-200 text-slate-800'}">
+                ${state.myScoreEarned > 0 ? `🎉 答對！獲得 +${state.myScoreEarned} 分` : '答錯了，本題 0 分'}
+            </div>
+        </div>`;
+    }
+
+    const isMusicIdle = state.status !== 'READY' && state.status !== 'GO';
+    const musicBtnCls = state.status === 'GO'
+        ? 'border-red-500 bg-white active:bg-red-50 text-slate-900 shadow-md cursor-pointer'
+        : state.status === 'READY'
+            ? 'border-indigo-400 bg-indigo-50 text-indigo-900 cursor-pointer'
+            : 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed';
+
     return `
     <div class="p-4 bg-white rounded-3xl shadow-md border-2 border-indigo-200">
-        <div class="text-xs font-black text-indigo-600 mb-1">🎵 音樂猜歌 第 ${safeQIdx + 1} 題</div>
-        <div class="font-black text-slate-800 text-base mb-3">${escapeHtml(currentQ.question || '')}</div>
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="text-xs font-black text-indigo-600">🎵 音樂猜歌 第 ${(safeQIdx || 0) + 1} 題</div>
+            <div class="text-xs font-black ${state.status === 'GO' ? 'text-red-600 animate-pulse' : state.status === 'READY' ? 'text-[#2563eb]' : 'text-gray-500'}">
+                ${state.status === 'GO' ? '🔴 請快速作答！' : state.status === 'READY' ? '🔒 準備中，勿偷按' : '⏳ 等待開放搶答'}
+            </div>
+        </div>
+        <div class="font-black text-slate-800 text-base mb-3">${escapeHtml(safeMusicQ.question || '')}</div>
         <div class="grid grid-cols-1 gap-2.5">
             ${['A','B','C','D'].map(k => `
-                <button onclick="playerSelectOption('${k}')" class="w-full py-4 px-4 rounded-2xl border-2 border-slate-200 bg-slate-50 active:bg-indigo-100 text-left font-black text-slate-800 flex items-center gap-3">
-                    <span class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-sm">${k}</span>
-                    <span>${escapeHtml((currentQ.options && currentQ.options[k]) || '')}</span>
+                <button type="button" onclick="playerSelectOption('${k}')" ${isMusicIdle ? 'disabled' : ''} class="w-full py-4 px-4 rounded-2xl border-2 ${musicBtnCls} text-left font-black flex items-center gap-3 transition active:scale-95">
+                    <span class="w-8 h-8 rounded-full ${state.status === 'GO' ? 'bg-red-600 text-white' : state.status === 'READY' ? 'bg-indigo-600 text-white' : 'bg-slate-300 text-slate-600'} flex items-center justify-center text-sm shrink-0">${k}</span>
+                    <span class="break-words">${escapeHtml((safeMusicQ.options && safeMusicQ.options[k]) || '')}</span>
                 </button>
             `).join('')}
         </div>
@@ -367,14 +402,14 @@ export function renderPlayerView({
                     </div>
                 </div>
                 <div class="text-right shrink-0">
-                    <span class="px-2.5 py-1 inline-block ${isBonusRound ? 'bg-amber-600 text-white' : 'bg-[#1e3a5f] text-white'} rounded-lg text-xs font-black whitespace-nowrap">
-                        ${state.gamePhase === 'ENDED' ? '頒獎階段' : state.gamePhase === 'LOBBY' ? '等待開始' : isBonusRulesView ? '加分規則' : isBonusRound ? `加分第 ${safeQIdx + 1} 題` : `第 ${safeQIdx + 1} 題`}
+                    <span class="px-2.5 py-1 inline-block ${isBonusRound ? 'bg-amber-600 text-white' : state.gamePhase === 'MUSIC' ? 'bg-indigo-600 text-white' : 'bg-[#1e3a5f] text-white'} rounded-lg text-xs font-black whitespace-nowrap">
+                        ${state.gamePhase === 'ENDED' ? '頒獎階段' : state.gamePhase === 'LOBBY' ? '等待開始' : state.gamePhase === 'MUSIC' ? (state.status === 'MUSIC_VOTE' ? '音樂投票' : `猜歌第 ${safeQIdx + 1} 題`) : isBonusRulesView ? '加分規則' : isBonusRound ? `加分第 ${safeQIdx + 1} 題` : `第 ${safeQIdx + 1} 題`}
                     </span>
                 </div>
             </header>
 
             <main class="w-full flex-1 flex flex-col justify-center my-3 min-w-0">
-                ${state.gamePhase === 'MUSIC' ? renderMusicPlayerSection(ctx) : state.gamePhase === 'ENDED' ? `
+                ${state.gamePhase === 'MUSIC' ? renderMusicPlayerSection({ currentQ, safeQIdx }) : state.gamePhase === 'ENDED' ? `
                     <div class="glass-card border-2 border-red-600 rounded-3xl p-7 text-center shadow-xl space-y-3">
                         <div class="text-4xl">🏆</div>
                         <div class="text-xl font-black text-[#1e3a5f]">遊戲已結束！</div>
