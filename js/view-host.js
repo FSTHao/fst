@@ -80,7 +80,7 @@ export function renderHostAwardsOverlay(awardList) {
 }
 
 
-function renderMusicHostSection({ currentQ, safeQIdx, musicList }) {
+function renderMusicHostSection({ currentQ, safeQIdx, musicList, isEnlarged = false }) {
     const isVote = state.status === 'MUSIC_VOTE';
     const votes = Object.values(state.musicVotes || {});
     const combos = ['老-國語', '老-台語', '中-國語', '中-台語', '青-國語', '青-台語'];
@@ -91,27 +91,29 @@ function renderMusicHostSection({ currentQ, safeQIdx, musicList }) {
 
     if (isVote) {
         return `
-        <div class="w-full max-w-4xl mx-auto p-6 bg-white/95 rounded-3xl shadow-xl border-2 border-indigo-200">
-            <div class="text-center mb-6">
-                <span class="inline-block px-4 py-1 rounded-full bg-indigo-100 text-indigo-700 font-black text-sm mb-2">🎵 音樂猜歌模式・第一階段投票</span>
-                <h2 class="text-3xl font-black text-slate-800">請用手機選擇「年代 ＋ 語言」</h2>
-                <p class="text-slate-500 mt-1 font-bold">目前累計投票：${votes.length} 人</p>
+        <div class="glass-card border-2 border-indigo-500 rounded-2xl overflow-hidden shadow-md">
+            <div class="bg-[#1e3a5f] text-white ${isEnlarged ? 'px-6 py-3.5' : 'px-5 py-2.5'} flex justify-between items-center gap-2 flex-wrap">
+                <span class="px-2.5 py-0.5 bg-indigo-600 text-white rounded-md ${isEnlarged ? 'text-sm md:text-base' : 'text-xs'} font-black tracking-wide">🎵 音樂猜歌模式・第一階段投票</span>
+                <span class="${isEnlarged ? 'text-sm md:text-base' : 'text-xs'} font-bold text-indigo-200">目前累計投票：${votes.length} 人</span>
             </div>
-            <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-                ${combos.map(c => {
-                    const cnt = counts[c] || 0;
-                    const pct = Math.round((cnt / maxCount) * 100);
-                    return `
-                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                        <div class="flex justify-between items-center mb-2">
-                            <span class="text-lg font-black text-slate-800">${c}</span>
-                            <span class="text-xl font-black text-indigo-600">${cnt} 票</span>
-                        </div>
-                        <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
-                            <div class="h-full bg-indigo-500 transition-all duration-300" style="width:${pct}%"></div>
-                        </div>
-                    </div>`;
-                }).join('')}
+            <div class="${isEnlarged ? 'p-6 md:p-8 space-y-5' : 'p-4 md:p-5 space-y-3'}">
+                <h2 class="${isEnlarged ? 'text-2xl md:text-4xl' : 'text-lg md:text-xl'} font-black text-gray-900 leading-snug">請用手機選擇「年代 ＋ 語言」</h2>
+                <div class="grid grid-cols-2 md:grid-cols-3 ${isEnlarged ? 'gap-4' : 'gap-2.5'}">
+                    ${combos.map(c => {
+                        const cnt = counts[c] || 0;
+                        const pct = Math.round((cnt / maxCount) * 100);
+                        return `
+                        <div class="${isEnlarged ? 'p-4' : 'p-3'} rounded-xl bg-white border border-slate-200">
+                            <div class="flex justify-between items-center mb-1.5">
+                                <span class="${isEnlarged ? 'text-base md:text-lg' : 'text-sm'} font-black text-slate-800">${c}</span>
+                                <span class="${isEnlarged ? 'text-lg md:text-xl' : 'text-sm'} font-black text-indigo-600">${cnt} 票</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                                <div class="h-full bg-indigo-500 transition-all duration-300" style="width:${pct}%"></div>
+                            </div>
+                        </div>`;
+                    }).join('')}
+                </div>
             </div>
         </div>`;
     }
@@ -124,27 +126,31 @@ function renderMusicHostSection({ currentQ, safeQIdx, musicList }) {
         : '全部音樂題';
 
     return `
-    <div class="w-full max-w-4xl mx-auto p-6 bg-white/95 rounded-3xl shadow-xl border-2 border-indigo-200">
-        <div class="flex items-center justify-between mb-4">
-            <span class="px-3 py-1 rounded-full bg-indigo-600 text-white font-black text-sm">🎵 音樂猜歌・${dirLabel}</span>
-            <span class="text-slate-500 font-black">第 ${safeQIdx + 1} / ${Math.max(1, musicList.length)} 題</span>
+    <div class="glass-card border-2 border-indigo-500 rounded-2xl overflow-hidden shadow-md">
+        <div class="bg-[#1e3a5f] text-white ${isEnlarged ? 'px-6 py-3.5' : 'px-5 py-2.5'} flex justify-between items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-0.5 bg-indigo-600 text-white rounded-md ${isEnlarged ? 'text-sm md:text-base' : 'text-xs'} font-black tracking-wide">🎵 音樂猜歌・${dirLabel}</span>
+            <span class="${isEnlarged ? 'text-sm md:text-base' : 'text-xs'} font-bold text-indigo-200">第 ${safeQIdx + 1} / ${Math.max(1, musicList.length)} 題</span>
         </div>
-        <h2 class="text-2xl md:text-3xl font-black text-slate-900 mb-4 text-center">${escapeHtml(safeMusicQ.question || '')}</h2>
-        <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 mb-5">
-            <div class="text-xs font-black text-indigo-700 mb-2">${useFull ? '🎶 完整版音樂播放中' : '🎧 題目剪輯播放區（由控制台遠端控制播放／暫停）'}</div>
-            <audio id="host-music-player" controls preload="metadata" ${activeSrc ? `src="${escapeHtml(activeSrc)}"` : ''} data-nonce="${(state.musicControl && state.musicControl.nonce) || 0}" data-action="${(state.musicControl && state.musicControl.action) || 'PAUSE'}" class="w-full h-10"></audio>
-            ${!activeSrc ? '<div class="text-xs text-amber-700 font-bold mt-2">⚠️ 本題尚未設定音檔網址，請至控制台「編輯音樂題庫」填入。</div>' : ''}
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            ${['A','B','C','D'].map(k => {
-                const isAns = state.answerRevealed && safeMusicQ.correctOption === k;
-                const cls = isAns ? 'bg-emerald-500 text-white border-emerald-600 ring-4 ring-emerald-200' : 'bg-white text-slate-800 border-slate-200';
-                return `
-                <div class="p-4 rounded-2xl border-2 ${cls} font-black text-xl flex items-center gap-3">
-                    <span class="w-9 h-9 rounded-full flex items-center justify-center ${isAns ? 'bg-white text-emerald-600' : 'bg-indigo-100 text-indigo-700'}">${k}</span>
-                    <span>${escapeHtml((safeMusicQ.options && safeMusicQ.options[k]) || '')}</span>
-                </div>`;
-            }).join('')}
+        <div class="${isEnlarged ? 'p-6 md:p-8 space-y-5' : 'p-4 md:p-5 space-y-3'}">
+            <h2 class="${isEnlarged ? 'text-2xl md:text-4xl' : 'text-lg md:text-xl'} font-black text-gray-900 leading-snug">${escapeHtml(safeMusicQ.question || '')}</h2>
+            <div class="${isEnlarged ? 'p-4' : 'p-3'} rounded-xl bg-indigo-50 border border-indigo-200">
+                <div class="text-xs font-black text-indigo-700 mb-1.5">${useFull ? '🎶 完整版音樂播放中' : '🎧 題目剪輯播放區（由控制台遠端控制播放／暫停）'}</div>
+                <audio id="host-music-player" controls preload="metadata" ${activeSrc ? `src="${escapeHtml(activeSrc)}"` : ''} data-nonce="${(state.musicControl && state.musicControl.nonce) || 0}" data-action="${(state.musicControl && state.musicControl.action) || 'PAUSE'}" class="w-full h-10"></audio>
+                ${!activeSrc ? '<div class="text-xs text-amber-700 font-bold mt-1.5">⚠️ 本題尚未設定音檔網址，請至控制台「編輯音樂題庫」填入。</div>' : ''}
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 ${isEnlarged ? 'gap-3.5' : 'gap-2.5'}">
+                ${['A','B','C','D'].map(k => {
+                    const isAns = state.answerRevealed && safeMusicQ.correctOption === k;
+                    const cls = isAns
+                        ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-200'
+                        : 'bg-white text-slate-800 border-slate-200';
+                    return `
+                    <div class="${isEnlarged ? 'p-4 text-lg' : 'px-3.5 py-2.5 text-sm'} rounded-xl border ${cls} font-black flex items-center gap-2.5">
+                        <span class="${isEnlarged ? 'w-8 h-8 text-base' : 'w-6 h-6 text-xs'} rounded-full flex items-center justify-center shrink-0 ${isAns ? 'bg-white text-emerald-700' : 'bg-[#1e3a5f] text-white'}">${k}</span>
+                        <span class="truncate">${escapeHtml((safeMusicQ.options && safeMusicQ.options[k]) || '')}</span>
+                    </div>`;
+                }).join('')}
+            </div>
         </div>
     </div>`;
 }
@@ -593,7 +599,7 @@ export function renderHostView({
                                     </div>
                                 </div>
                             </div>
-                        ` : `
+                        ` : isMusicRound ? renderMusicHostSection({ currentQ, safeQIdx, musicList, isEnlarged }) : `
                             <div class="glass-card border ${isBonusRound ? 'border-2 border-amber-500' : isTestRound ? 'border-2 border-teal-600' : 'border-slate-300'} rounded-2xl overflow-hidden shadow-md">
                                 ${stageInnerHtml}
                             </div>
@@ -616,7 +622,6 @@ export function renderHostView({
             `}
         </div>
 
-        ${state.gamePhase === 'MUSIC' ? renderMusicHostSection({ currentQ, safeQIdx, musicList }) : ''}
         ${state.showAwardsOnHost ? renderHostAwardsOverlay(awardList) : ''}
         ${modalsHtml}
     `;
