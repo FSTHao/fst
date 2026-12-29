@@ -447,7 +447,17 @@ export function calculateQuestionScore(isCorrect, timeSec) {
 }
 
 const urlParams = new URLSearchParams(window.location.search);
-const roomCode = urlParams.get('room') || localStorage.getItem('party_room_code') || Math.floor(1000 + Math.random() * 9000);
+export const ASSET_VERSION = '20261229_1'; // 每次更換 assets 裡的同名圖片時，改這個字串再重新部署即可強制更新快取
+
+export function withAssetVersion(url) {
+    if (!url || typeof url !== 'string') return url;
+    const trimmed = url.trim();
+    if (!trimmed || trimmed.startsWith('data:') || trimmed.startsWith('blob:')) return trimmed;
+    const sep = trimmed.includes('?') ? '&' : '?';
+    return `${trimmed}${sep}v=${ASSET_VERSION}`;
+}
+
+const roomCode = urlParams.get('room') || '8847';
 localStorage.setItem('party_room_code', roomCode);
 
 const initialRole = urlParams.get('role') || 'host';
