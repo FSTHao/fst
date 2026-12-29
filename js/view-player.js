@@ -260,7 +260,9 @@ export function renderPlayerView({
     const idKey = safeProfile.identityKey;
     const myScoreObj = (state.scores && state.scores[idKey]) ? state.scores[idKey] : null;
     const myTotalScore = myScoreObj ? (myScoreObj.totalScore || 0) : 0;
-    const hideMusicResult = (state.gamePhase === 'MUSIC' && state.myChoice !== null && !state.isFouled && !state.answerRevealed);
+    const hasRevealImagesQ = Boolean(currentQ && currentQ.optionRevealImages && Object.values(currentQ.optionRevealImages).some(v => v && String(v).trim()));
+    const isDelayedRevealQ = (state.gamePhase === 'MUSIC' || (state.gamePhase === 'PLAYING' && hasRevealImagesQ));
+    const hideMusicResult = (isDelayedRevealQ && state.myChoice !== null && !state.isFouled && !state.answerRevealed);
     const displayTotalScore = hideMusicResult ? (myTotalScore - (Number(state.myScoreEarned) || 0)) : myTotalScore;
     const myVote = votesObj ? votesObj[idKey] : null;
     const safeQ = currentQ || { mode: 'A', bonusPoints: 1000 };
@@ -449,7 +451,18 @@ export function renderPlayerView({
                         <div class="text-red-600 font-black text-xl">偷跑無效！</div>
                         <p class="text-xs text-gray-600 font-bold">主持人尚未開放搶答，本題計 0 分</p>
                     </div>
-                ` : state.myChoice !== null ? `
+                ` : state.myChoice !== null ? (hideMusicResult ? `
+                    <div class="glass-card border-2 border-[#1e3a5f] rounded-3xl p-7 text-center shadow-xl space-y-3">
+                        <div class="w-20 h-20 rounded-full bg-[#1e3a5f] text-white flex items-center justify-center mx-auto shadow-md">
+                            <span class="text-3xl font-black">${state.myChoice}</span>
+                        </div>
+                        <div class="text-gray-900 font-black text-lg">已送出選項 ${state.myChoice}！</div>
+                        <div class="text-sm font-mono font-black text-[#2563eb]">作答時間：${Number(state.myBuzzTime || 0).toFixed(3)} 秒</div>
+                        <div class="inline-block px-4 py-1.5 rounded-full text-xs font-black bg-amber-100 text-amber-800 border border-amber-300">
+                            ⏳ 等待主持人揭曉答案
+                        </div>
+                    </div>
+                ` : `
                     <div class="glass-card border-2 ${state.myScoreEarned > 0 ? 'border-red-600' : 'border-[#1e3a5f]'} rounded-3xl p-7 text-center shadow-xl space-y-3">
                         <div class="w-20 h-20 rounded-full ${state.myScoreEarned > 0 ? 'bg-red-600 text-white' : 'bg-[#1e3a5f] text-white'} flex items-center justify-center mx-auto shadow-md">
                             <span class="text-3xl font-black">${state.myChoice}</span>
@@ -460,7 +473,7 @@ export function renderPlayerView({
                             ${state.myScoreEarned > 0 ? `🎉 答對！獲得 +${state.myScoreEarned} 分` : '答錯了，本題 0 分'}
                         </div>
                     </div>
-                ` : `
+                `) : `
                     <div class="glass-card border border-slate-300 rounded-3xl p-4 shadow-xl space-y-3">
                         <div class="text-center pb-2 border-b border-slate-200">
                             ${state.status === 'GO'

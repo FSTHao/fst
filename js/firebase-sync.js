@@ -457,7 +457,12 @@ export function initFirebaseRoom() {
                         state.musicMyEra = myVoteObj.era;
                     }
                 }
-                if (state.role === 'player' && state.gamePhase === 'MUSIC' && !oldAnswerRevealed && state.answerRevealed && state.myChoice !== null && !state.isFouled && state.myScoreEarned > 0) {
+                const curActiveList = state.gamePhase === 'MUSIC' ? getCurrentMusicList() : (state.gamePhase === 'TEST' ? getCurrentTestList() : getCurrentRegularList());
+                const curLen = Math.max(1, curActiveList.length);
+                const curIdx = Number.isInteger(state.currentQIndex) ? state.currentQIndex : 0;
+                const curQObj = curActiveList[((curIdx % curLen) + curLen) % curLen] || {};
+                const curHasRevealImgs = curQObj.optionRevealImages && Object.values(curQObj.optionRevealImages).some(v => v && String(v).trim());
+                if (state.role === 'player' && (state.gamePhase === 'MUSIC' || (state.gamePhase === 'PLAYING' && curHasRevealImgs)) && !oldAnswerRevealed && state.answerRevealed && state.myChoice !== null && !state.isFouled && state.myScoreEarned > 0) {
                     playSound('correct');
                 }
 
@@ -852,7 +857,8 @@ export async function playerSelectOption(optionKey) {
             state.myBuzzTime = buzzPayload.time;
             state.myScoreEarned = buzzPayload.scoreEarned;
             state.myPenaltyDeducted = 0;
-            playSound((!isMusicRemote && buzzPayload.isCorrect) ? 'correct' : 'click');
+            const qHasRevealImgs = Boolean(currentQ && currentQ.optionRevealImages && Object.values(currentQ.optionRevealImages).some(v => v && String(v).trim()));
+            playSound((!isMusicRemote && !qHasRevealImgs && buzzPayload.isCorrect) ? 'correct' : 'click');
         }
     }
     scheduleRender(true);

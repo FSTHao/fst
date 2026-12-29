@@ -184,7 +184,8 @@ export function renderHostView({
     const isLobby = state.gamePhase === 'LOBBY';
     const isEnded = state.gamePhase === 'ENDED';
     const isMusicRound = state.gamePhase === 'MUSIC';
-    const hideMusicSpoiler = isMusicRound && state.status !== 'MUSIC_VOTE' && !state.answerRevealed;
+    const hasRevealImagesQ = Boolean(currentQ && currentQ.optionRevealImages && Object.values(currentQ.optionRevealImages).some(v => v && String(v).trim()));
+    const hideMusicSpoiler = ((isMusicRound && state.status !== 'MUSIC_VOTE') || (state.gamePhase === 'PLAYING' && hasRevealImagesQ)) && !state.answerRevealed;
     const answeredCount = Object.values(buzzMap || {}).filter(b => b && !b.isFouled).length;
     const zoomScale = normalizeZoomScale(state.formZoomScale);
     const scaleStyle = `transform: scale(${zoomScale}); transform-origin: top center; font-size: ${zoomScale}em;`;
