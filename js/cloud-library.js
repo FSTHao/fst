@@ -19,7 +19,7 @@ function encodeId(name) {
 
 export function verifyCloudWritePassword(actionLabel = "雲端寫入") {
     const expected = String(state.consolePassword || CLOUD_WRITE_PASSWORD || "FST20270122");
-    const entered = window.prompt(`【${actionLabel}安全驗證】\n請輸入雲端寫入密碼（預設：FST20270122）：`);
+    const entered = window.prompt(`【${actionLabel}安全驗證】\n請輸入雲端寫入密碼：`);
     if (entered === null) return false;
     if (entered.trim() === expected) {
         return true;

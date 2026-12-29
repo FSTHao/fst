@@ -39,7 +39,7 @@ function renderCloudLibraryBar(category, label) {
     return `
         <div class="mb-4 p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2" data-cloud-bar="${safeCat}">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="text-xs font-black text-[#1e3a5f]">☁️ 雲端${safeLabel}庫（跨房號共用・需密碼 ${escapeHtml(state.consolePassword || 'FST20270122')}）</div>
+                <div class="text-xs font-black text-[#1e3a5f]">☁️ ${safeLabel}</div>
                 <button type="button" onclick="cloudRefreshPresets('${safeCat}')" class="px-2.5 py-1 text-xs font-bold bg-white border border-slate-300 rounded-lg hover:bg-slate-100">↻ 重新載入清單</button>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
@@ -167,7 +167,9 @@ export function renderModals() {
                     <button onclick="toggleEditorHubModal(false)" class="absolute top-4 right-4 text-gray-400 hover:text-gray-900 font-black">✕</button>
                     <h3 class="text-lg font-black text-[#1e3a5f] mb-1">⚙️ 題庫與活動設定總覽</h3>
                     <p class="text-xs text-gray-500 mb-4">請選擇要編輯的項目，所有變更皆會即時同步至大螢幕與參賽者手機</p>
-                    ${renderCloudLibraryBar("bundle", "完整活動套件（含正規/測試/加分題、名單、規則、獎項）")}
+                    <div class="mb-4 flex justify-end">
+                        <button type="button" onclick="toggleCloudBundleModal(true)" class="px-4 py-2 bg-[#1e3a5f] hover:bg-[#2563eb] text-white font-black rounded-xl text-xs shadow transition">☁️ 雲端完整活動套件</button>
+                    </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
                         <button onclick="openHubSubModal('questions')" class="p-4 rounded-2xl border-2 border-blue-200 bg-blue-50/60 hover:border-[#2563eb] hover:bg-blue-50 transition text-left">
                             <div class="font-black text-sm text-[#1e3a5f]">📝 正規題庫管理（${qList.length} 題）</div>
@@ -588,10 +590,31 @@ export function renderModals() {
                 </div>
             </div>
         ` : ''}
+    
+        ${state.showCloudBundleModal ? `
+            <div class="fixed inset-0 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                <div class="bg-white border-2 border-[#1e3a5f] rounded-3xl p-6 max-w-2xl w-full shadow-2xl relative">
+                    <button type="button" onclick="toggleCloudBundleModal(false)" class="absolute top-4 right-4 text-gray-400 hover:text-gray-900 font-black">✕</button>
+                    <h3 class="text-lg font-black text-[#1e3a5f] mb-1">☁️ 雲端完整活動套件</h3>
+                    <p class="text-xs text-gray-500 mb-4">存入與套用皆包含總覽內所有設定（正規題庫、測試題庫與罰分、加分題、人員名單、遊戲規則、獎項 V1/V2）</p>
+                    ${renderCloudLibraryBar("bundle", "完整活動套件")}
+                    <div class="flex justify-end mt-4">
+                        <button type="button" onclick="toggleCloudBundleModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">關閉</button>
+                    </div>
+                </div>
+            </div>
+        ` : ''}
     `;
 }
 
 export function bindModalGlobals(renderFn) {
+    window.toggleCloudBundleModal = (show) => {
+        state.showCloudBundleModal = typeof show === 'boolean' ? show : !state.showCloudBundleModal;
+        renderFn();
+        if (state.showCloudBundleModal && typeof window.cloudRefreshPresets === 'function') {
+            window.cloudRefreshPresets('bundle');
+        }
+    };
     window.toggleQR = (show, targetRole = 'player') => {
         if (typeof show === 'boolean') {
             state.showQR = show;
