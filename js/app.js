@@ -415,6 +415,22 @@ function renderApp() {
 
     app.innerHTML = viewHtml;
     bindGlobalHandlers(renderApp);
+
+    if (state.role === 'host' && state.gamePhase === 'MUSIC') {
+        const audioEl = document.getElementById('host-music-player');
+        const ctrl = state.musicControl || {};
+        if (audioEl && ctrl.nonce && window._lastMusicNonce !== ctrl.nonce) {
+            window._lastMusicNonce = ctrl.nonce;
+            if (ctrl.action === 'PLAY') {
+                audioEl.play().catch(() => {});
+            } else if (ctrl.action === 'PAUSE') {
+                audioEl.pause();
+            } else if (ctrl.action === 'REPLAY') {
+                audioEl.currentTime = 0;
+                audioEl.play().catch(() => {});
+            }
+        }
+    }
 }
 
 window.renderApp = renderApp;

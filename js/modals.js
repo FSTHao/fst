@@ -7,12 +7,14 @@ import {
     defaultTestQuestions,
     defaultQuestions,
     defaultBonusQuestions,
+    defaultMusicQuestions,
     normalizeTestFoulPenalty,
     normalizeRoster,
     normalizeGameRules,
     normalizeAwards,
     normalizeQuestions,
     normalizeBonusQuestions,
+    normalizeMusicQuestions,
     buildIdentityKey,
     escapeHtml,
     state
@@ -70,6 +72,7 @@ export function renderModals() {
     const tList = normalizeQuestions(state.testQuestions, defaultTestQuestions);
     const testPenaltyVal = normalizeTestFoulPenalty(state.testFoulPenalty);
     const bonusList = normalizeBonusQuestions(state.bonusQuestions);
+    const musicList = normalizeMusicQuestions(state.musicQuestions);
     const rosterList = normalizeRoster(state.roster);
     const mergedCompanyRoster = getDisplayCompanyRoster();
     const rules = normalizeGameRules(state.gameRules);
@@ -182,6 +185,10 @@ export function renderModals() {
                         <button onclick="openHubSubModal('bonus')" class="p-4 rounded-2xl border-2 border-amber-200 bg-amber-50/60 hover:border-amber-500 hover:bg-amber-50 transition text-left">
                             <div class="font-black text-sm text-amber-900">⭐ 加分題庫管理（${bonusList.length} 題）</div>
                             <div class="text-[11px] text-gray-600 mt-1">設定模式 A（四選一）、模式 B（全公司點名）、模式 C（桌號投票）</div>
+                        </button>
+                        <button onclick="openHubSubModal('music')" class="p-4 rounded-2xl border-2 border-fuchsia-200 bg-fuchsia-50/60 hover:border-fuchsia-500 hover:bg-fuchsia-50 transition text-left">
+                            <div class="font-black text-sm text-fuchsia-900">🎵 音樂題庫管理（${musicList.length} 題）</div>
+                            <div class="text-[11px] text-gray-600 mt-1">編輯猜歌題目、年代/語言標籤、剪輯與完整版音檔、選項與正解</div>
                         </button>
                         <button onclick="openHubSubModal('roster')" class="p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/60 hover:border-emerald-500 hover:bg-emerald-50 transition text-left">
                             <div class="font-black text-sm text-emerald-900">👥 在職人員名單（${rosterList.length} 人）</div>
@@ -436,6 +443,87 @@ export function renderModals() {
             </div>
         ` : ''}
 
+        ${state.showMusicEditModal ? `
+            <div class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                <div class="bg-white border-2 border-fuchsia-600 rounded-3xl p-6 max-w-3xl w-full shadow-2xl flex flex-col max-h-[90vh]">
+                    <div class="flex justify-between items-center mb-3 pb-3 border-b border-gray-200">
+                        <div>
+                            <h3 class="text-lg font-black text-fuchsia-900">🎵 編輯音樂題庫（共 ${musicList.length} 題・已勾選 <span class="text-fuchsia-700">${musicList.filter(q => q.enabled !== false).length}</span> 題）</h3>
+                            <p class="text-[11px] text-gray-500">勾選「啟用本題」才會出現在音樂猜歌模式｜支援年代（老／中／青）、語言（國語／台語）與雙音檔路徑</p>
+                        </div>
+                        <button onclick="toggleMusicEditModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
+                    </div>
+                    <div id="edit-music-list" class="overflow-y-auto space-y-4 pr-2 flex-1">
+                        ${musicList.map((mq, idx) => `
+                            <div class="p-4 rounded-2xl border space-y-2.5 transition ${mq.enabled !== false ? 'bg-fuchsia-50/40 border-fuchsia-200' : 'bg-slate-100/80 border-dashed border-slate-300 opacity-65'}">
+                                <div class="flex flex-wrap justify-between items-center gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-0.5 rounded-lg border text-[11px] font-black ${mq.enabled !== false ? 'bg-fuchsia-100 border-fuchsia-400 text-fuchsia-900' : 'bg-white border-slate-300 text-slate-500'}">
+                                            <input type="checkbox" data-mq-idx="${idx}" data-field="enabled" ${mq.enabled !== false ? 'checked' : ''} onchange="toggleMusicQEnabled(${idx}, this.checked)" class="rounded border-gray-300 text-fuchsia-600 focus:ring-fuchsia-500" />
+                                            ${mq.enabled !== false ? '啟用本題' : '已停用'}
+                                        </label>
+                                        <span class="text-xs font-black text-fuchsia-900">音樂第 ${idx + 1} 題</span>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <label class="text-[11px] font-bold text-gray-600">年代：</label>
+                                        <select data-mq-idx="${idx}" data-field="era" class="bg-white border border-fuchsia-300 rounded-lg px-2 py-1 text-xs font-bold text-fuchsia-900">
+                                            ${['老', '中', '青'].map(era => `<option value="${era}" ${(mq.era || '中') === era ? 'selected' : ''}>${era}</option>`).join('')}
+                                        </select>
+                                        <label class="text-[11px] font-bold text-gray-600">語言：</label>
+                                        <select data-mq-idx="${idx}" data-field="lang" class="bg-white border border-fuchsia-300 rounded-lg px-2 py-1 text-xs font-bold text-fuchsia-900">
+                                            ${['國語', '台語'].map(lang => `<option value="${lang}" ${(mq.lang || '國語') === lang ? 'selected' : ''}>${lang}</option>`).join('')}
+                                        </select>
+                                        <div class="flex items-center gap-1 ml-1">
+                                            <button type="button" onclick="moveMusicQ(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded bg-white border border-gray-300 text-[11px] font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-40" title="上移">↑</button>
+                                            <button type="button" onclick="moveMusicQ(${idx}, 1)" ${idx === musicList.length - 1 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded bg-white border border-gray-300 text-[11px] font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-40" title="下移">↓</button>
+                                            <button type="button" onclick="deleteMusicQ(${idx})" class="text-xs text-red-600 hover:underline font-bold ml-1">刪除</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <input type="text" data-mq-idx="${idx}" data-field="question" value="${escapeHtml(mq.question || '')}" placeholder="請輸入音樂題目文字" class="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold text-gray-900" />
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-500 mb-0.5">題目剪輯音檔（audioUrl）</label>
+                                        <input type="text" data-mq-idx="${idx}" data-field="audioUrl" value="${escapeHtml(mq.audioUrl || '')}" placeholder="例如：./assets/music/song1-clip.mp3 或網址" class="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-[11px] text-gray-700" />
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-500 mb-0.5">完整版音檔（fullAudioUrl）</label>
+                                        <input type="text" data-mq-idx="${idx}" data-field="fullAudioUrl" value="${escapeHtml(mq.fullAudioUrl || '')}" placeholder="揭曉解答時播放的完整版音檔（選填）" class="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-[11px] text-gray-700" />
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    ${['A', 'B', 'C', 'D'].map(optKey => `
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="text-xs font-black w-5 text-center text-fuchsia-800">${optKey}</span>
+                                            <input type="text" data-mq-idx="${idx}" data-opt="${optKey}" value="${escapeHtml((mq.options && mq.options[optKey]) || '')}" placeholder="選項 ${optKey}" class="flex-1 bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs text-gray-900" />
+                                        </div>
+                                    `).join('')}
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-fuchsia-200/70">
+                                    <span class="text-[11px] font-bold text-gray-700">正確答案：</span>
+                                    <select data-mq-idx="${idx}" data-field="answer" class="bg-white border border-fuchsia-300 rounded-lg px-2.5 py-1 text-xs font-black text-fuchsia-900">
+                                        ${['A', 'B', 'C', 'D'].map(k => `<option value="${k}" ${(mq.answer || 'A') === k ? 'selected' : ''}>選項 ${k}</option>`).join('')}
+                                    </select>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="flex justify-between items-center gap-2 mt-4 pt-3 border-t border-gray-200">
+                        <div class="flex flex-wrap gap-1.5">
+                            <button onclick="addMusicQ()" class="px-3 py-2 bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold rounded-xl text-xs">+ 新增音樂題</button>
+                            <button onclick="setAllMusicQEnabled(true)" class="px-2.5 py-2 bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300 font-bold rounded-xl text-xs">全選</button>
+                            <button onclick="setAllMusicQEnabled(false)" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-300 font-bold rounded-xl text-xs">取消全選</button>
+                            <button onclick="resetDefaultMusicQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="toggleMusicEditModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
+                            <button onclick="saveMusicQuestions()" class="px-5 py-2 bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-black rounded-xl text-xs shadow">💾 儲存並同步</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        ` : ''}
+
         ${state.showRosterModal ? `
             <div class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
                 <div class="bg-white border-2 border-emerald-600 rounded-3xl p-6 max-w-3xl w-full shadow-2xl flex flex-col max-h-[90vh]">
@@ -680,6 +768,7 @@ export function bindModalGlobals(renderFn) {
         if (sub === 'questions') state.showEditModal = true;
         else if (sub === 'test') state.showTestEditModal = true;
         else if (sub === 'bonus') state.showBonusEditModal = true;
+        else if (sub === 'music') state.showMusicEditModal = true;
         else if (sub === 'roster') state.showRosterModal = true;
         else if (sub === 'rules') state.showRulesModal = true;
         else if (sub === 'awards') {
@@ -941,6 +1030,90 @@ export function bindModalGlobals(renderFn) {
         state.bonusQuestions = list;
         state.showBonusEditModal = false;
         await syncQuestions('BONUS');
+        renderFn();
+    };
+
+    // 音樂題庫編輯
+    window.toggleMusicEditModal = (show) => {
+        state.showMusicEditModal = typeof show === 'boolean' ? show : !state.showMusicEditModal;
+        renderFn();
+    };
+
+    function collectMusicQFromDom() {
+        const list = normalizeMusicQuestions(state.musicQuestions);
+        document.querySelectorAll('#edit-music-list [data-mq-idx]').forEach(el => {
+            const idx = parseInt(el.dataset.mqIdx, 10);
+            if (!list[idx]) return;
+            if (el.dataset.opt) {
+                if (!list[idx].options) list[idx].options = { A: '', B: '', C: '', D: '' };
+                list[idx].options[el.dataset.opt] = el.value;
+            } else if (el.dataset.field) {
+                list[idx][el.dataset.field] = el.type === 'checkbox' ? Boolean(el.checked) : el.value;
+            }
+        });
+        state.musicQuestions = list;
+        return list;
+    }
+
+    window.toggleMusicQEnabled = (idx, checked) => {
+        const list = collectMusicQFromDom();
+        if (list[idx]) list[idx].enabled = Boolean(checked);
+        renderFn();
+    };
+
+    window.setAllMusicQEnabled = (flag) => {
+        const list = collectMusicQFromDom();
+        list.forEach(q => { q.enabled = Boolean(flag); });
+        renderFn();
+    };
+
+    window.moveMusicQ = (idx, dir) => {
+        const list = collectMusicQFromDom();
+        const targetIdx = idx + dir;
+        if (targetIdx < 0 || targetIdx >= list.length) return;
+        const temp = list[idx];
+        list[idx] = list[targetIdx];
+        list[targetIdx] = temp;
+        state.musicQuestions = list;
+        renderFn();
+    };
+
+    window.addMusicQ = () => {
+        const list = collectMusicQFromDom();
+        list.push({
+            id: Date.now(),
+            enabled: true,
+            era: "中",
+            lang: "國語",
+            question: "【新猜歌題】請聽前奏猜出這首歌！",
+            audioUrl: "",
+            fullAudioUrl: "",
+            options: { A: "選項 A", B: "選項 B", C: "選項 C", D: "選項 D" },
+            answer: "A"
+        });
+        state.musicQuestions = list;
+        renderFn();
+    };
+
+    window.deleteMusicQ = (idx) => {
+        const list = collectMusicQFromDom();
+        if (list.length <= 1) { alert('至少需保留 1 題音樂題！'); return; }
+        list.splice(idx, 1);
+        state.musicQuestions = list;
+        renderFn();
+    };
+
+    window.resetDefaultMusicQ = () => {
+        if (!confirm('確定要還原為預設音樂題庫嗎？')) return;
+        state.musicQuestions = defaultMusicQuestions.slice();
+        renderFn();
+    };
+
+    window.saveMusicQuestions = async () => {
+        const list = normalizeMusicQuestions(collectMusicQFromDom());
+        state.musicQuestions = list;
+        state.showMusicEditModal = false;
+        await syncQuestions('MUSIC');
         renderFn();
     };
 

@@ -601,6 +601,7 @@ export const state = {
     showEditModal: false,
     showTestEditModal: false,
     showBonusEditModal: false,
+    showMusicEditModal: false,
     showRosterModal: false,
     showRulesModal: false,
     showAwardsModal: false,

@@ -1394,6 +1394,8 @@ export async function syncQuestions(mode = false) {
     try {
         if (mode === 'BONUS' || mode === true) {
             await update(roomRef, { bonusQuestions: normalizeBonusQuestions(state.bonusQuestions) });
+        } else if (mode === 'MUSIC') {
+            await update(roomRef, { musicQuestions: normalizeMusicQuestions(state.musicQuestions) });
         } else if (mode === 'TEST') {
             await update(roomRef, {
                 testQuestions: normalizeQuestions(state.testQuestions, defaultTestQuestions),

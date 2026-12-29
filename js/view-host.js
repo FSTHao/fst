@@ -80,8 +80,7 @@ export function renderHostAwardsOverlay(awardList) {
 }
 
 
-function renderMusicHostSection(ctx) {
-    const { currentQ, safeQIdx, musicList } = ctx;
+function renderMusicHostSection({ currentQ, safeQIdx, musicList }) {
     const isVote = state.status === 'MUSIC_VOTE';
     const votes = Object.values(state.musicVotes || {});
     const combos = ['老-國語', '老-台語', '中-國語', '中-台語', '青-國語', '青-台語'];
@@ -158,6 +157,7 @@ export function renderHostView({
     regList,
     testList,
     bonusList,
+    musicList,
     safeQIdx,
     currentQ,
     currentBonusPoints,
@@ -586,7 +586,7 @@ export function renderHostView({
             `}
         </div>
 
-        ${state.gamePhase === 'MUSIC' ? renderMusicHostSection(ctx) : ''}
+        ${state.gamePhase === 'MUSIC' ? renderMusicHostSection({ currentQ, safeQIdx, musicList }) : ''}
         ${state.showAwardsOnHost ? renderHostAwardsOverlay(awardList) : ''}
         ${modalsHtml}
     `;
