@@ -1294,6 +1294,7 @@ export function bindModalGlobals(renderFn) {
                 testQuestions: normalizeQuestions(state.testQuestions, defaultTestQuestions),
                 testFoulPenalty: normalizeTestFoulPenalty(state.testFoulPenalty),
                 bonusQuestions: normalizeBonusQuestions(state.bonusQuestions),
+                musicQuestions: normalizeMusicQuestions(state.musicQuestions),
                 roster: normalizeRoster(state.roster),
                 gameRules: normalizeGameRules(state.gameRules),
                 awardsV1: normalizeAwards(state.awardsV1, defaultAwards),
@@ -1304,6 +1305,7 @@ export function bindModalGlobals(renderFn) {
         if (category === 'questions') return normalizeQuestions(state.questions, defaultQuestions);
         if (category === 'testQuestions') return normalizeQuestions(state.testQuestions, defaultTestQuestions);
         if (category === 'bonusQuestions') return normalizeBonusQuestions(state.bonusQuestions);
+        if (category === 'musicQuestions') return normalizeMusicQuestions(state.musicQuestions);
         if (category === 'roster') return normalizeRoster(state.roster);
         if (category === 'gameRules') return normalizeGameRules(state.gameRules);
         if (category === 'awards') {
@@ -1323,6 +1325,7 @@ export function bindModalGlobals(renderFn) {
             if (data.testQuestions) state.testQuestions = normalizeQuestions(data.testQuestions, defaultTestQuestions);
             if (data.testFoulPenalty !== undefined) state.testFoulPenalty = normalizeTestFoulPenalty(data.testFoulPenalty);
             if (data.bonusQuestions) state.bonusQuestions = normalizeBonusQuestions(data.bonusQuestions);
+            if (data.musicQuestions) state.musicQuestions = normalizeMusicQuestions(data.musicQuestions);
             if (data.roster) state.roster = normalizeRoster(data.roster);
             if (data.gameRules) state.gameRules = normalizeGameRules(data.gameRules);
             if (data.awardsV1 || data.awardsV2 || data.awards) {
@@ -1335,6 +1338,7 @@ export function bindModalGlobals(renderFn) {
             await syncQuestions(false);
             await syncQuestions('TEST');
             await syncQuestions('BONUS');
+            await syncQuestions('MUSIC');
             await syncRoster();
             await syncGameRules();
             await syncAwards();
@@ -1343,13 +1347,16 @@ export function bindModalGlobals(renderFn) {
         if (!data) return;
         if (category === 'questions') {
             state.questions = normalizeQuestions(data, defaultQuestions);
-            await syncQuestions();
+            await syncQuestions(false);
         } else if (category === 'testQuestions') {
             state.testQuestions = normalizeQuestions(data, defaultTestQuestions);
-            await syncQuestions();
+            await syncQuestions('TEST');
         } else if (category === 'bonusQuestions') {
             state.bonusQuestions = normalizeBonusQuestions(data);
-            await syncQuestions();
+            await syncQuestions('BONUS');
+        } else if (category === 'musicQuestions') {
+            state.musicQuestions = normalizeMusicQuestions(data);
+            await syncQuestions('MUSIC');
         } else if (category === 'roster') {
             state.roster = normalizeRoster(data);
             await syncRoster();

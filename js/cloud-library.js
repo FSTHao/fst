@@ -8,6 +8,7 @@ export const CLOUD_CATEGORIES = [
     { key: "questions", label: "正規題庫" },
     { key: "testQuestions", label: "測試題庫" },
     { key: "bonusQuestions", label: "加分題" },
+    { key: "musicQuestions", label: "音樂題庫" },
     { key: "roster", label: "人員名單" },
     { key: "gameRules", label: "遊戲規則" },
     { key: "awards", label: "獎項設定" }
