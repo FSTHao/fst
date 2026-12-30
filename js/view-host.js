@@ -83,17 +83,16 @@ export function renderHostAwardsOverlay(awardList) {
 function renderMusicHostSection({ currentQ, safeQIdx, musicList, isEnlarged = false }) {
     const isVote = state.status === 'MUSIC_VOTE';
     const votes = Object.values(state.musicVotes || {});
-    const slots = ['A', 'B', 'C', 'D', 'E', 'F'];
-    const hintMap = {};
-    (Array.isArray(state.musicQuestions) ? state.musicQuestions : []).forEach(q => {
-        if (q && q.slot && !hintMap[q.slot]) {
-            hintMap[q.slot] = (q.hint && String(q.hint).trim()) ? String(q.hint).trim() : '神秘歌曲';
-        }
-    });
+    const allM = Array.isArray(state.musicQuestions) ? state.musicQuestions : [];
+    const enabledM = allM.filter(q => q && q.enabled !== false);
+    const voteList = enabledM.length > 0 ? enabledM : allM;
     const counts = {};
-    slots.forEach(s => counts[s] = 0);
+    voteList.forEach(q => {
+        const key = String(q.id || q.slot || '');
+        counts[key] = 0;
+    });
     votes.forEach(v => {
-        const key = v && (v.slot || v.combo);
+        const key = String((v && (v.slot || v.combo)) || '');
         if (key && counts[key] !== undefined) counts[key] += 1;
     });
     const maxCount = Math.max(1, ...Object.values(counts));
@@ -108,16 +107,15 @@ function renderMusicHostSection({ currentQ, safeQIdx, musicList, isEnlarged = fa
             <div class="${isEnlarged ? 'p-6 md:p-8 space-y-5' : 'p-4 md:p-5 space-y-3'}">
                 <h2 class="${isEnlarged ? 'text-xl md:text-2xl' : 'text-base md:text-lg'} font-black text-gray-900 leading-snug">請選出一首你認為最有機會猜中，或最期待聽到的歌曲。</h2>
                 <div class="grid grid-cols-2 md:grid-cols-3 ${isEnlarged ? 'gap-4' : 'gap-2.5'}">
-                    ${slots.map(s => {
-                        const cnt = counts[s] || 0;
+                    ${voteList.map(q => {
+                        const key = String(q.id || q.slot || '');
+                        const hintText = (q.hint && String(q.hint).trim()) ? String(q.hint).trim() : '神秘歌曲';
+                        const cnt = counts[key] || 0;
                         const pct = Math.round((cnt / maxCount) * 100);
                         return `
                         <div class="${isEnlarged ? 'p-4' : 'p-3'} rounded-xl bg-white border border-slate-200 flex flex-col gap-1.5">
-                            <div class="flex justify-between items-center">
-                                <div class="flex items-baseline gap-2 min-w-0">
-                                    <span class="${isEnlarged ? 'text-2xl md:text-3xl' : 'text-xl'} font-black text-slate-900 leading-none">${s}</span>
-                                    <span class="${isEnlarged ? 'text-sm' : 'text-xs'} font-bold text-slate-500 truncate">${escapeHtml(hintMap[s] || '神秘歌曲')}</span>
-                                </div>
+                            <div class="flex justify-between items-start gap-2">
+                                <span class="${isEnlarged ? 'text-base md:text-lg' : 'text-xs md:text-sm'} font-black text-slate-900 leading-snug break-words min-w-0">${escapeHtml(hintText)}</span>
                                 <span class="${isEnlarged ? 'text-lg md:text-xl' : 'text-sm'} font-black text-indigo-600 shrink-0">${cnt} 票</span>
                             </div>
                             <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
@@ -133,8 +131,8 @@ function renderMusicHostSection({ currentQ, safeQIdx, musicList, isEnlarged = fa
     const safeMusicQ = currentQ || { question: '尚未設定音樂題目', options: {} };
     const useFull = Boolean(state.musicControl && state.musicControl.useFull);
     const activeSrc = useFull ? (safeMusicQ.fullAudioUrl || safeMusicQ.audioUrl || '') : (safeMusicQ.audioUrl || '');
-    const dirLabel = state.musicSlotFilter
-        ? `神秘歌曲 ${state.musicSlotFilter}`
+    const dirLabel = (safeMusicQ.hint && String(safeMusicQ.hint).trim())
+        ? String(safeMusicQ.hint).trim()
         : '全部音樂題';
 
     return `

@@ -449,7 +449,7 @@ export function renderModals() {
                     <div class="flex justify-between items-center mb-3 pb-3 border-b border-gray-200">
                         <div>
                             <h3 class="text-lg font-black text-fuchsia-900">🎵 編輯音樂題庫（共 ${musicList.length} 題・已勾選 <span class="text-fuchsia-700">${musicList.filter(q => q.enabled !== false).length}</span> 題）</h3>
-                            <p class="text-[11px] text-gray-500">勾選「啟用本題」才會出現在音樂猜歌模式｜支援歌曲代號（A～F）、視覺提示（預設「神秘歌曲」）與雙音檔路徑</p>
+                            <p class="text-[11px] text-gray-500">勾選「啟用本題」才會出現在音樂猜歌模式｜直接輸入投票顯示的歌曲提示詞（建議 20 字內）與雙音檔路徑</p>
                         </div>
                         <button onclick="toggleMusicEditModal(false)" class="text-gray-400 hover:text-gray-900 font-black">✕</button>
                     </div>
@@ -465,12 +465,8 @@ export function renderModals() {
                                         <span class="text-xs font-black text-fuchsia-900">音樂第 ${idx + 1} 題</span>
                                     </div>
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <label class="text-[11px] font-bold text-gray-600">代號：</label>
-                                        <select data-mq-idx="${idx}" data-field="slot" class="bg-white border border-fuchsia-300 rounded-lg px-2 py-1 text-xs font-black text-fuchsia-900">
-                                            ${['A', 'B', 'C', 'D', 'E', 'F'].map(s => `<option value="${s}" ${(mq.slot || 'A') === s ? 'selected' : ''}>${s}</option>`).join('')}
-                                        </select>
-                                        <label class="text-[11px] font-bold text-gray-600">提示：</label>
-                                        <input type="text" data-mq-idx="${idx}" data-field="hint" value="${escapeHtml(mq.hint || '神秘歌曲')}" placeholder="神秘歌曲" class="w-24 bg-white border border-fuchsia-300 rounded-lg px-2 py-1 text-xs font-bold text-fuchsia-900" />
+                                        <label class="text-[11px] font-bold text-gray-600">提示詞：</label>
+                                        <input type="text" data-mq-idx="${idx}" data-field="hint" maxlength="20" value="${escapeHtml(mq.hint || '神秘歌曲')}" placeholder="輸入提示詞（20字內）" class="w-48 sm:w-56 bg-white border border-fuchsia-300 rounded-lg px-2.5 py-1 text-xs font-bold text-fuchsia-900" />
                                         <div class="flex items-center gap-1 ml-1">
                                             <button type="button" onclick="moveMusicQ(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded bg-white border border-gray-300 text-[11px] font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-40" title="上移">↑</button>
                                             <button type="button" onclick="moveMusicQ(${idx}, 1)" ${idx === musicList.length - 1 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded bg-white border border-gray-300 text-[11px] font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-40" title="下移">↓</button>
@@ -1146,14 +1142,11 @@ export function bindModalGlobals(renderFn) {
 
     window.addMusicQ = () => {
         const list = collectMusicQFromDom();
-        const usedSlots = list.map(q => q && q.slot);
-        const nextSlot = ['A', 'B', 'C', 'D', 'E', 'F'].find(s => !usedSlots.includes(s)) || 'A';
         list.push({
             id: Date.now(),
             enabled: true,
-            slot: nextSlot,
             hint: "神秘歌曲",
-            question: `【神秘歌曲 ${nextSlot}】請聽前奏猜出這首歌！`,
+            question: "【音樂猜歌】請聽前奏猜出這首歌！",
             audioUrl: "",
             fullAudioUrl: "",
             options: { A: "選項 A", B: "選項 B", C: "選項 C", D: "選項 D" },

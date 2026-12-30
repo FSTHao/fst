@@ -751,7 +751,7 @@ export async function playerSelectOption(optionKey) {
             const baseM = enabledM.length > 0 ? enabledM : allM;
             const slotF = (typeof data.musicSlotFilter === 'string') ? data.musicSlotFilter : state.musicSlotFilter;
             if (slotF) {
-                const matchedM = baseM.filter(q => q.slot === slotF);
+                const matchedM = baseM.filter(q => String(q.id || '') === String(slotF) || String(q.slot || '') === String(slotF));
                 remoteQList = matchedM.length > 0 ? matchedM : baseM;
             } else {
                 remoteQList = baseM;
@@ -1570,7 +1570,7 @@ export function getCurrentMusicList() {
     const enabled = all.filter(q => q.enabled !== false);
     const base = enabled.length > 0 ? enabled : all;
     if (state.musicSlotFilter) {
-        const matched = base.filter(q => q.slot === state.musicSlotFilter);
+        const matched = base.filter(q => String(q.id || '') === String(state.musicSlotFilter) || String(q.slot || '') === String(state.musicSlotFilter));
         if (matched.length > 0) return matched;
     }
     return base;
@@ -1615,20 +1615,25 @@ export async function selectMusicEraLocal(slot) {
     renderCallback();
 }
 
-export async function submitMusicComboVote(slot) {
+export async function submitMusicComboVote(qKey) {
     if (!state.isJoined || state.gamePhase !== 'MUSIC' || state.status !== 'MUSIC_VOTE') return;
-    const chosenSlot = String(slot || '').toUpperCase();
-    if (!['A', 'B', 'C', 'D', 'E', 'F'].includes(chosenSlot)) return;
+    const chosenKey = String(qKey || '').trim();
+    if (!chosenKey) return;
     const idKey = state.userProfile.identityKey;
     if (!idKey || !db || !roomRef) return;
+
+    const allM = normalizeMusicQuestions(state.musicQuestions);
+    const matchedQ = allM.find(q => String(q.id || '') === chosenKey || String(q.slot || '') === chosenKey);
+    const hintText = matchedQ && matchedQ.hint ? String(matchedQ.hint).trim() : '神秘歌曲';
 
     const voteRef = ref(db, `rooms/${state.roomCode}/musicVotes/${idKey}`);
     await set(voteRef, {
         identityKey: idKey,
         name: state.userProfile.name,
         dept: state.userProfile.dept || '未填寫',
-        slot: chosenSlot,
-        combo: chosenSlot,
+        slot: chosenKey,
+        combo: chosenKey,
+        hint: hintText,
         votedAt: Date.now()
     });
     playSound('correct');
