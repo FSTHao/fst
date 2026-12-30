@@ -1648,6 +1648,11 @@ export async function submitMusicComboVote(qKey) {
 
     const allM = normalizeMusicQuestions(state.musicQuestions);
     const matchedQ = allM.find(q => String(q.id || '') === chosenKey || String(q.slot || '') === chosenKey);
+    if (matchedQ) {
+        const mId = String(matchedQ.id || '').trim();
+        const mSlot = String(matchedQ.slot || '').trim();
+        if ((mId && playedSet.has(mId)) || (mSlot && playedSet.has(mSlot))) return;
+    }
     const hintText = matchedQ && matchedQ.hint ? String(matchedQ.hint).trim() : '神秘歌曲';
 
     const voteRef = ref(db, `rooms/${state.roomCode}/musicVotes/${idKey}`);

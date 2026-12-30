@@ -74,15 +74,17 @@ function renderMusicPlayerSection(ctx) {
             </div>
             <div class="grid grid-cols-2 gap-2.5">
                 ${voteList.map(q => {
-                    const qKey = String(q.id || q.slot || '');
+                    const qId = String(q.id || '').trim();
+                    const qSlot = String(q.slot || '').trim();
+                    const qKey = qId || qSlot;
                     const hintText = (q.hint && String(q.hint).trim()) ? String(q.hint).trim() : '神秘歌曲';
-                    const isPlayed = playedSet.has(qKey);
+                    const isPlayed = (qId && playedSet.has(qId)) || (qSlot && playedSet.has(qSlot));
                     if (isPlayed) {
                         return `
-                        <button type="button" disabled aria-disabled="true" class="min-h-[84px] py-4 px-3 rounded-2xl bg-amber-100/90 text-amber-800 border-2 border-amber-300 flex flex-col items-center justify-center gap-1 text-center cursor-not-allowed opacity-85">
+                        <div aria-disabled="true" class="min-h-[84px] py-4 px-3 rounded-2xl bg-amber-200/90 text-amber-900 border-2 border-amber-400 flex flex-col items-center justify-center gap-1 text-center select-none pointer-events-none opacity-80">
                             <span class="text-sm font-black leading-snug break-words line-through">${escapeHtml(hintText)}</span>
-                            <span class="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">已玩過</span>
-                        </button>`;
+                            <span class="px-2 py-0.5 rounded-full bg-amber-700 text-white text-[10px] font-black">已玩過</span>
+                        </div>`;
                     }
                     return `
                     <button type="button" onclick="submitMusicComboVote('${escapeHtml(qKey)}')" class="min-h-[84px] py-4 px-3 rounded-2xl bg-slate-900 hover:bg-indigo-700 active:scale-95 text-white border border-slate-700 shadow flex items-center justify-center text-center transition cursor-pointer">
