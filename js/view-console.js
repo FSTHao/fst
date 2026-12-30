@@ -192,11 +192,11 @@ export function renderConsoleView({
                             ${state.gamePhase === 'PLAYING' && state.status === 'GO' ? '<span class="text-red-600 text-base font-black animate-bounce inline-block">🔴 開放四選一搶答中！</span>' : ''}
                         </div>
 
-                        <div class="grid grid-cols-3 gap-2">
+                        <div class="grid grid-cols-2 gap-2">
                             <button onclick="${readyClick}" class="py-3 px-2 bg-[#2563eb] hover:bg-blue-700 text-white font-black rounded-xl text-xs shadow transition">1. 預告準備</button>
                             <button onclick="${goClick}" class="py-3 px-2 bg-red-600 hover:bg-red-700 text-white font-black rounded-xl text-xs shadow transition">2. 開放搶答</button>
-                            <button onclick="${resetClick}" class="py-3 px-2 btn-secondary rounded-xl text-xs">🔄 重置本題</button>
-                            <button onclick="toggleRevealAnswer()" class="py-3 px-2 col-span-3 ${state.answerRevealed ? 'bg-slate-600 hover:bg-slate-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white font-black rounded-xl text-xs shadow transition">${state.answerRevealed ? '🙈 隱藏答案與原圖' : '📢 公布答案（標紅並還原原圖）'}</button>
+                            <button onclick="toggleRevealAnswer()" class="py-3 px-2 ${state.answerRevealed ? 'bg-slate-600 hover:bg-slate-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white font-black rounded-xl text-xs shadow transition">${state.answerRevealed ? '🙈 隱藏答案與原圖' : '📢 公布答案'}</button>
+                            <button onclick="if(confirm('確定要重置本題作答與計分狀態嗎？')) { ${resetClick} }" class="py-3 px-2 btn-secondary rounded-xl text-xs">🔄 重置本題</button>
                         </div>
 
                         <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200">
@@ -230,34 +230,6 @@ export function renderConsoleView({
 
                         <div class="pt-1">
                             <button onclick="toggleEditorHubModal(true)" class="w-full py-2.5 px-3 bg-[#1e3a5f] hover:bg-[#2563eb] text-white font-black rounded-xl text-xs shadow transition">🛠️ 資料與題庫編輯</button>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-2 pt-1">
-                            ${(() => {
-                                const activeVer = state.displayVersion === 2 ? 2 : 1;
-                                const isV1Selected = activeVer === 1;
-                                const isV2Selected = activeVer === 2;
-                                const isV1Open = Boolean(state.showAwardsOnHost && isV1Selected);
-                                const isV2Open = Boolean(state.showAwardsOnHost && isV2Selected);
-                                return `
-                                    <div class="flex items-stretch rounded-xl border-2 overflow-hidden ${isV1Open ? 'border-[#1e3a5f] ring-2 ring-blue-300' : isV1Selected ? 'border-[#2563eb]' : 'border-slate-300'}">
-                                        <label title="勾選頒獎／預設使用獎項 (V1)" class="px-2.5 flex items-center justify-center bg-slate-50 hover:bg-blue-50 border-r border-slate-200 cursor-pointer select-none">
-                                            <input type="checkbox" ${isV1Selected ? 'checked' : ''} onchange="selectAwardVersion(1)" class="w-4 h-4 accent-[#2563eb] cursor-pointer" />
-                                        </label>
-                                        <button type="button" onclick="setDisplayVersion(1)" class="flex-1 py-2 px-2.5 text-xs font-black transition ${isV1Open ? 'bg-[#2563eb] text-white' : 'bg-white text-gray-800 hover:bg-slate-50'}">
-                                            ${isV1Open ? '✓ 顯示中・V1' : '獎項 (V1)'}
-                                        </button>
-                                    </div>
-                                    <div class="flex items-stretch rounded-xl border-2 overflow-hidden ${isV2Open ? 'border-red-700 ring-2 ring-red-300' : isV2Selected ? 'border-red-600' : 'border-slate-300'}">
-                                        <label title="勾選頒獎／預設使用獎項 (V2)" class="px-2.5 flex items-center justify-center bg-slate-50 hover:bg-red-50 border-r border-slate-200 cursor-pointer select-none">
-                                            <input type="checkbox" ${isV2Selected ? 'checked' : ''} onchange="selectAwardVersion(2)" class="w-4 h-4 accent-red-600 cursor-pointer" />
-                                        </label>
-                                        <button type="button" onclick="setDisplayVersion(2)" class="flex-1 py-2 px-2.5 text-xs font-black transition ${isV2Open ? 'bg-red-600 text-white' : 'bg-white text-gray-800 hover:bg-slate-50'}">
-                                            ${isV2Open ? '✓ 顯示中・V2' : '獎項 (V2)'}
-                                        </button>
-                                    </div>
-                                `;
-                            })()}
                         </div>
 
                         ${state.gamePhase !== 'LOBBY' ? `
@@ -333,7 +305,7 @@ export function renderConsoleView({
                                         </div>
                                     </div>
                                 `}
-                                <button onclick="bonusAction('RESET_VOTE')" class="w-full py-2 btn-secondary rounded-xl text-xs">🔄 重置票數</button>
+                                <button onclick="if(confirm('確定要重置加分題票數嗎？')) bonusAction('RESET_VOTE')" class="w-full py-2 btn-secondary rounded-xl text-xs">🔄 重置票數</button>
                                 <button onclick="returnToRegularGame()" class="w-full py-2 btn-secondary rounded-xl text-xs">↩ 切回正規題目</button>
                             </div>
                         ` : ''}
@@ -367,7 +339,7 @@ export function renderConsoleView({
                                     <div class="text-xs font-bold text-slate-600">投票中（已投 ${Object.keys(state.musicVotes || {}).length} / ${playerCount} 人）</div>
                                     <div class="grid grid-cols-2 gap-2">
                                         <button onclick="musicAction('LOCK_AND_START')" class="py-2 bg-emerald-600 hover:bg-emerald-700 hover:shadow-md active:scale-[0.98] text-white font-black rounded-xl text-xs shadow transition cursor-pointer">✅ 鎖定最高票並開始</button>
-                                        <button onclick="musicAction('RESET_VOTE')" class="py-2 btn-secondary rounded-xl text-xs">🔄 重置本輪票數</button>
+                                        <button onclick="if(confirm('確定要重置本輪音樂投票票數嗎？')) musicAction('RESET_VOTE')" class="py-2 btn-secondary rounded-xl text-xs">🔄 重置本輪票數</button>
                                     </div>
                                     <button onclick="if(confirm('確定要清空所有「已玩過」的歌曲紀錄嗎？')) musicAction('RESET_PLAYED')" class="w-full py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-bold rounded-xl text-xs transition cursor-pointer">🧹 重置音樂已玩紀錄</button>
                                 ` : `
@@ -387,7 +359,7 @@ export function renderConsoleView({
                                     <div class="grid grid-cols-3 gap-2">
                                         <button onclick="musicAction('PREV')" class="py-1.5 btn-secondary rounded-xl text-xs">⬅ 上一首</button>
                                         <button onclick="musicAction('NEXT')" class="py-1.5 btn-secondary rounded-xl text-xs">下一題投票 ➡</button>
-                                        <button onclick="musicAction('RESET_VOTE')" class="py-1.5 btn-secondary rounded-xl text-xs">重新投票</button>
+                                        <button onclick="if(confirm('確定要清空本輪票數並重新投票嗎？')) musicAction('RESET_VOTE')" class="py-1.5 btn-secondary rounded-xl text-xs">重新投票</button>
                                     </div>
                                     <button onclick="if(confirm('確定要清空所有「已玩過」的歌曲紀錄嗎？')) musicAction('RESET_PLAYED')" class="w-full py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-bold rounded-xl text-xs transition cursor-pointer">🧹 重置音樂已玩紀錄</button>
                                 `}
@@ -472,14 +444,42 @@ export function renderConsoleView({
                         </div>
 
                         <div class="grid grid-cols-2 gap-2">
+                            ${(() => {
+                                const activeVer = state.displayVersion === 2 ? 2 : 1;
+                                const isV1Selected = activeVer === 1;
+                                const isV2Selected = activeVer === 2;
+                                const isV1Open = Boolean(state.showAwardsOnHost && isV1Selected);
+                                const isV2Open = Boolean(state.showAwardsOnHost && isV2Selected);
+                                return `
+                                    <div class="flex items-stretch rounded-xl border-2 overflow-hidden ${isV1Open ? 'border-[#1e3a5f] ring-2 ring-blue-300' : isV1Selected ? 'border-[#2563eb]' : 'border-slate-300'}">
+                                        <label title="勾選頒獎／預設使用獎項 (V1)" class="px-2.5 flex items-center justify-center bg-slate-50 hover:bg-blue-50 border-r border-slate-200 cursor-pointer select-none">
+                                            <input type="checkbox" ${isV1Selected ? 'checked' : ''} onchange="selectAwardVersion(1)" class="w-4 h-4 accent-[#2563eb] cursor-pointer" />
+                                        </label>
+                                        <button type="button" onclick="setDisplayVersion(1)" class="flex-1 py-2 px-2.5 text-xs font-black transition ${isV1Open ? 'bg-[#2563eb] text-white' : 'bg-white text-gray-800 hover:bg-slate-50'}">
+                                            ${isV1Open ? '✓ 顯示中・V1' : '獎項 (V1)'}
+                                        </button>
+                                    </div>
+                                    <div class="flex items-stretch rounded-xl border-2 overflow-hidden ${isV2Open ? 'border-red-700 ring-2 ring-red-300' : isV2Selected ? 'border-red-600' : 'border-slate-300'}">
+                                        <label title="勾選頒獎／預設使用獎項 (V2)" class="px-2.5 flex items-center justify-center bg-slate-50 hover:bg-red-50 border-r border-slate-200 cursor-pointer select-none">
+                                            <input type="checkbox" ${isV2Selected ? 'checked' : ''} onchange="selectAwardVersion(2)" class="w-4 h-4 accent-red-600 cursor-pointer" />
+                                        </label>
+                                        <button type="button" onclick="setDisplayVersion(2)" class="flex-1 py-2 px-2.5 text-xs font-black transition ${isV2Open ? 'bg-red-600 text-white' : 'bg-white text-gray-800 hover:bg-slate-50'}">
+                                            ${isV2Open ? '✓ 顯示中・V2' : '獎項 (V2)'}
+                                        </button>
+                                    </div>
+                                `;
+                            })()}
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
                             <button onclick="togglePasswordModal(true)" class="py-2 btn-secondary rounded-xl text-xs">🔐 修改控台密碼</button>
                             <button onclick="lockConsole()" class="py-2 btn-secondary rounded-xl text-xs text-red-600">🔒 鎖定控制台</button>
                         </div>
 
                         <div class="flex flex-wrap gap-2">
                             <button onclick="toggleSound()" class="w-full py-2 btn-secondary rounded-xl text-xs">${state.soundEnabled ? '🔊 控台音效開' : '🔇 控台音效關'}</button>
-                            <button onclick="clearPlayersList()" class="flex-1 py-2 btn-secondary rounded-xl text-xs text-red-600">🗑️ 清空在線名單</button>
-                            <button onclick="clearTotalScores()" class="flex-1 py-2 btn-secondary rounded-xl text-xs text-red-600">🏆 清空累積總積分</button>
+                            <button onclick="if(confirm('確定要清空所有在線人員名單嗎？此動作無法復原。')) clearPlayersList()" class="flex-1 py-2 btn-secondary rounded-xl text-xs text-red-600">🗑️ 清空在線名單</button>
+                            <button onclick="if(confirm('確定要清空所有累積總積分嗎？此動作無法復原。')) clearTotalScores()" class="flex-1 py-2 btn-secondary rounded-xl text-xs text-red-600">🏆 清空累積總積分</button>
                         </div>
 
                         <div>
