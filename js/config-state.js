@@ -663,6 +663,7 @@ export const state = {
     musicSlotFilter: '',
     musicEraFilter: '',
     musicLangFilter: '',
+    musicPlayedKeys: [],
     musicVotes: {},
     musicMyEra: '',
     musicControl: { action: 'PAUSE', useFull: false, nonce: 0 },

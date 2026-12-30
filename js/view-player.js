@@ -46,6 +46,7 @@ function renderMusicPlayerSection(ctx) {
         const allM = Array.isArray(state.musicQuestions) ? state.musicQuestions : [];
         const enabledM = allM.filter(q => q && q.enabled !== false);
         const voteList = enabledM.length > 0 ? enabledM : allM;
+        const playedSet = new Set((Array.isArray(state.musicPlayedKeys) ? state.musicPlayedKeys : []).map(k => String(k || '').trim()));
         const hintById = {};
         voteList.forEach(q => {
             const qId = String(q.id || q.slot || '');
@@ -66,12 +67,20 @@ function renderMusicPlayerSection(ctx) {
         <div class="p-5 bg-white rounded-3xl shadow-md border-2 border-indigo-200 space-y-4">
             <div class="text-center space-y-1">
                 <div class="text-lg font-black text-slate-900">猜歌大賽｜選出你最期待的歌曲</div>
-                <div class="text-xs font-bold text-slate-500">請選出一首你認為最有機會猜中，或最期待聽到的歌曲。</div>
+                <div class="text-xs font-bold text-slate-500">請選出一首你認為最有機會猜中，或最期待聽到的歌曲（已玩過不可再投）。</div>
             </div>
             <div class="grid grid-cols-2 gap-2.5">
                 ${voteList.map(q => {
                     const qKey = String(q.id || q.slot || '');
                     const hintText = (q.hint && String(q.hint).trim()) ? String(q.hint).trim() : '神秘歌曲';
+                    const isPlayed = playedSet.has(qKey);
+                    if (isPlayed) {
+                        return `
+                        <button type="button" disabled aria-disabled="true" class="min-h-[84px] py-4 px-3 rounded-2xl bg-amber-100/90 text-amber-800 border-2 border-amber-300 flex flex-col items-center justify-center gap-1 text-center cursor-not-allowed opacity-85">
+                            <span class="text-sm font-black leading-snug break-words line-through">${escapeHtml(hintText)}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">已玩過</span>
+                        </button>`;
+                    }
                     return `
                     <button type="button" onclick="submitMusicComboVote('${escapeHtml(qKey)}')" class="min-h-[84px] py-4 px-3 rounded-2xl bg-slate-900 hover:bg-indigo-700 active:scale-95 text-white border border-slate-700 shadow flex items-center justify-center text-center transition cursor-pointer">
                         <span class="text-sm font-black leading-snug break-words">${escapeHtml(hintText)}</span>

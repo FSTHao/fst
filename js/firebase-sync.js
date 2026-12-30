@@ -419,6 +419,13 @@ export function initFirebaseRoom() {
                 if (typeof data.musicSlotFilter === 'string') state.musicSlotFilter = data.musicSlotFilter;
                 if (typeof data.musicEraFilter === 'string') state.musicEraFilter = data.musicEraFilter;
                 if (typeof data.musicLangFilter === 'string') state.musicLangFilter = data.musicLangFilter;
+                if (Array.isArray(data.musicPlayedKeys)) {
+                    state.musicPlayedKeys = data.musicPlayedKeys.map(k => String(k || '').trim()).filter(Boolean);
+                } else if (data.musicPlayedKeys && typeof data.musicPlayedKeys === 'object') {
+                    state.musicPlayedKeys = Object.keys(data.musicPlayedKeys).filter(k => data.musicPlayedKeys[k]);
+                } else if (data.musicPlayedKeys === null) {
+                    state.musicPlayedKeys = [];
+                }
                 state.musicVotes = (data.musicVotes && typeof data.musicVotes === 'object') ? data.musicVotes : {};
                 if (data.musicControl && typeof data.musicControl === 'object') {
                     state.musicControl = data.musicControl;
@@ -1583,6 +1590,7 @@ export async function startMusicMode() {
     state.musicSlotFilter = '';
     state.musicEraFilter = '';
     state.musicLangFilter = '';
+    state.musicPlayedKeys = [];
     state.musicVotes = {};
     state.musicMyEra = '';
     state.answerRevealed = false;
@@ -1598,6 +1606,7 @@ export async function startMusicMode() {
             musicSlotFilter: '',
             musicEraFilter: '',
             musicLangFilter: '',
+            musicPlayedKeys: [],
             musicVotes: null,
             answerRevealed: false,
             buzzes: null,
@@ -1619,6 +1628,8 @@ export async function submitMusicComboVote(qKey) {
     if (!state.isJoined || state.gamePhase !== 'MUSIC' || state.status !== 'MUSIC_VOTE') return;
     const chosenKey = String(qKey || '').trim();
     if (!chosenKey) return;
+    const playedSet = new Set((Array.isArray(state.musicPlayedKeys) ? state.musicPlayedKeys : []).map(k => String(k || '').trim()));
+    if (playedSet.has(chosenKey)) return;
     const idKey = state.userProfile.identityKey;
     if (!idKey || !db || !roomRef) return;
 
@@ -1647,19 +1658,36 @@ export async function musicAction(action) {
     const updates = { gamePhase: 'MUSIC' };
 
     if (action === 'LOCK_AND_START') {
+        const playedSet = new Set((Array.isArray(state.musicPlayedKeys) ? state.musicPlayedKeys : []).map(k => String(k || '').trim()));
+        const allM = normalizeMusicQuestions(state.musicQuestions);
+        const enabledM = allM.filter(q => q && q.enabled !== false);
+        const candidatePool = enabledM.length > 0 ? enabledM : allM;
+        const unplayedPool = candidatePool.filter(q => !playedSet.has(String(q.id || q.slot || '')));
+        const activePool = unplayedPool.length > 0 ? unplayedPool : candidatePool;
+
         const counts = {};
         Object.values(state.musicVotes || {}).forEach(v => {
-            const key = v && (v.slot || v.combo);
-            if (key) counts[key] = (counts[key] || 0) + 1;
+            const key = String((v && (v.slot || v.combo)) || '').trim();
+            if (key && !playedSet.has(key)) counts[key] = (counts[key] || 0) + 1;
         });
         let bestSlot = '';
         let bestCount = -1;
-        Object.entries(counts).forEach(([slotKey, c]) => {
-            if (c > bestCount) { bestCount = c; bestSlot = slotKey; }
+        activePool.forEach(q => {
+            const key = String(q.id || q.slot || '');
+            const c = counts[key] || 0;
+            if (c > bestCount) { bestCount = c; bestSlot = key; }
         });
+        if (!bestSlot && activePool[0]) {
+            bestSlot = String(activePool[0].id || activePool[0].slot || '');
+        }
+        if (bestSlot) playedSet.add(bestSlot);
+        const nextPlayed = Array.from(playedSet);
+
+        state.musicPlayedKeys = nextPlayed;
         state.musicSlotFilter = bestSlot;
         state.musicEraFilter = '';
         state.musicLangFilter = '';
+        updates.musicPlayedKeys = nextPlayed;
         updates.musicSlotFilter = bestSlot;
         updates.musicEraFilter = '';
         updates.musicLangFilter = '';
@@ -1693,13 +1721,18 @@ export async function musicAction(action) {
         updates.musicControl = { action: 'PAUSE', useFull: false, nonce: Date.now() };
         playSound('click');
     } else if (action === 'NEXT') {
-        updates.currentQIndex = (state.currentQIndex + 1) % len;
-        updates.status = 'IDLE';
+        updates.status = 'MUSIC_VOTE';
+        updates.currentQIndex = 0;
         updates.startTime = 0;
         updates.buzzes = null;
         updates.buzzesById = null;
+        updates.musicVotes = null;
+        updates.musicSlotFilter = '';
+        updates.musicEraFilter = '';
+        updates.musicLangFilter = '';
         updates.answerRevealed = false;
         updates.musicControl = { action: 'PAUSE', useFull: false, nonce: Date.now() };
+        state.musicMyEra = '';
         playSound('click');
     } else if (action === 'RESET_VOTE') {
         updates.status = 'MUSIC_VOTE';

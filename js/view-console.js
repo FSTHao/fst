@@ -385,7 +385,7 @@ export function renderConsoleView({
                                     </div>
                                     <div class="grid grid-cols-3 gap-2">
                                         <button onclick="musicAction('PREV')" class="py-1.5 btn-secondary rounded-xl text-xs">⬅ 上一首</button>
-                                        <button onclick="musicAction('NEXT')" class="py-1.5 btn-secondary rounded-xl text-xs">下一首 ➡</button>
+                                        <button onclick="musicAction('NEXT')" class="py-1.5 btn-secondary rounded-xl text-xs">下一題投票 ➡</button>
                                         <button onclick="musicAction('RESET_VOTE')" class="py-1.5 btn-secondary rounded-xl text-xs">重新投票</button>
                                     </div>
                                 `}

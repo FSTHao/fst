@@ -95,6 +95,7 @@ function renderMusicHostSection({ currentQ, safeQIdx, musicList, isEnlarged = fa
         const key = String((v && (v.slot || v.combo)) || '');
         if (key && counts[key] !== undefined) counts[key] += 1;
     });
+    const playedSet = new Set((Array.isArray(state.musicPlayedKeys) ? state.musicPlayedKeys : []).map(k => String(k || '').trim()));
     const maxCount = Math.max(1, ...Object.values(counts));
 
     if (isVote) {
@@ -102,7 +103,7 @@ function renderMusicHostSection({ currentQ, safeQIdx, musicList, isEnlarged = fa
         <div class="glass-card border-2 border-indigo-500 rounded-2xl overflow-hidden shadow-md">
             <div class="bg-[#1e3a5f] text-white ${isEnlarged ? 'px-6 py-3.5' : 'px-5 py-2.5'} flex justify-between items-center gap-2 flex-wrap">
                 <span class="px-2.5 py-0.5 bg-indigo-600 text-white rounded-md ${isEnlarged ? 'text-sm md:text-base' : 'text-xs'} font-black tracking-wide">🎵 猜歌大賽｜選出你最期待的歌曲</span>
-                <span class="${isEnlarged ? 'text-sm md:text-base' : 'text-xs'} font-bold text-indigo-200">目前累計投票：${votes.length} 人</span>
+                <span class="${isEnlarged ? 'text-sm md:text-base' : 'text-xs'} font-bold text-indigo-200">目前累計投票：${votes.length} 人・已玩過 ${playedSet.size} 首</span>
             </div>
             <div class="${isEnlarged ? 'p-6 md:p-8 space-y-5' : 'p-4 md:p-5 space-y-3'}">
                 <h2 class="${isEnlarged ? 'text-xl md:text-2xl' : 'text-base md:text-lg'} font-black text-gray-900 leading-snug">請選出一首你認為最有機會猜中，或最期待聽到的歌曲。</h2>
@@ -110,16 +111,20 @@ function renderMusicHostSection({ currentQ, safeQIdx, musicList, isEnlarged = fa
                     ${voteList.map(q => {
                         const key = String(q.id || q.slot || '');
                         const hintText = (q.hint && String(q.hint).trim()) ? String(q.hint).trim() : '神秘歌曲';
-                        const cnt = counts[key] || 0;
-                        const pct = Math.round((cnt / maxCount) * 100);
+                        const isPlayed = playedSet.has(key);
+                        const cnt = isPlayed ? 0 : (counts[key] || 0);
+                        const pct = isPlayed ? 0 : Math.round((cnt / maxCount) * 100);
                         return `
-                        <div class="${isEnlarged ? 'p-4' : 'p-3'} rounded-xl bg-white border border-slate-200 flex flex-col gap-1.5">
+                        <div class="${isEnlarged ? 'p-4' : 'p-3'} rounded-xl border flex flex-col gap-1.5 ${isPlayed ? 'bg-amber-50/90 border-amber-300 opacity-80' : 'bg-white border-slate-200'}">
                             <div class="flex justify-between items-start gap-2">
-                                <span class="${isEnlarged ? 'text-base md:text-lg' : 'text-xs md:text-sm'} font-black text-slate-900 leading-snug break-words min-w-0">${escapeHtml(hintText)}</span>
-                                <span class="${isEnlarged ? 'text-lg md:text-xl' : 'text-sm'} font-black text-indigo-600 shrink-0">${cnt} 票</span>
+                                <div class="min-w-0">
+                                    <span class="${isEnlarged ? 'text-base md:text-lg' : 'text-xs md:text-sm'} font-black leading-snug break-words ${isPlayed ? 'text-amber-800 line-through' : 'text-slate-900'}">${escapeHtml(hintText)}</span>
+                                    ${isPlayed ? '<span class="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-amber-600 text-white text-[10px] font-black align-middle">已玩過</span>' : ''}
+                                </div>
+                                <span class="${isEnlarged ? 'text-lg md:text-xl' : 'text-sm'} font-black shrink-0 ${isPlayed ? 'text-amber-700' : 'text-indigo-600'}">${isPlayed ? '—' : `${cnt} 票`}</span>
                             </div>
                             <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
-                                <div class="h-full bg-indigo-500 transition-all duration-300" style="width:${pct}%"></div>
+                                <div class="h-full transition-all duration-300 ${isPlayed ? 'bg-amber-400' : 'bg-indigo-500'}" style="width:${pct}%"></div>
                             </div>
                         </div>`;
                     }).join('')}
