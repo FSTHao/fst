@@ -81,13 +81,13 @@ function renderMusicPlayerSection(ctx) {
                     const isPlayed = qId ? playedSet.has(qId) : (qSlot ? playedSet.has(qSlot) : false);
                     if (isPlayed) {
                         return `
-                        <div aria-disabled="true" class="min-h-[84px] py-4 px-3 rounded-2xl bg-slate-200 text-slate-500 border-2 border-slate-300 flex flex-col items-center justify-center gap-1 text-center select-none pointer-events-none opacity-75">
+                        <div aria-disabled="true" class="min-h-[84px] py-4 px-3 rounded-2xl bg-amber-200/90 text-amber-900 border-2 border-amber-400 flex flex-col items-center justify-center gap-1 text-center select-none pointer-events-none opacity-85">
                             <span class="text-sm font-black leading-snug break-words line-through">${escapeHtml(hintText)}</span>
-                            <span class="px-2 py-0.5 rounded-full bg-slate-500 text-white text-[10px] font-black">已玩過</span>
+                            <span class="px-2 py-0.5 rounded-full bg-amber-700 text-white text-[10px] font-black">已玩過</span>
                         </div>`;
                     }
                     return `
-                    <button type="button" onclick="submitMusicComboVote('${escapeHtml(qKey)}')" class="min-h-[84px] py-4 px-3 rounded-2xl bg-slate-900 hover:bg-indigo-700 active:scale-95 text-white border border-slate-700 shadow flex items-center justify-center text-center transition cursor-pointer">
+                    <button type="button" onclick="this.blur(); submitMusicComboVote('${escapeHtml(qKey)}');" class="min-h-[84px] py-4 px-3 rounded-2xl bg-slate-900 text-white border border-slate-700 shadow flex items-center justify-center text-center focus:outline-none focus:ring-0 active:bg-slate-900">
                         <span class="text-sm font-black leading-snug break-words">${escapeHtml(hintText)}</span>
                     </button>`;
                 }).join('')}
