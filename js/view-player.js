@@ -81,9 +81,9 @@ function renderMusicPlayerSection(ctx) {
                     const isPlayed = qId ? playedSet.has(qId) : (qSlot ? playedSet.has(qSlot) : false);
                     if (isPlayed) {
                         return `
-                        <div aria-disabled="true" class="min-h-[84px] py-4 px-3 rounded-2xl bg-amber-200/90 text-amber-900 border-2 border-amber-400 flex flex-col items-center justify-center gap-1 text-center select-none pointer-events-none opacity-80">
+                        <div aria-disabled="true" class="min-h-[84px] py-4 px-3 rounded-2xl bg-slate-200 text-slate-500 border-2 border-slate-300 flex flex-col items-center justify-center gap-1 text-center select-none pointer-events-none opacity-75">
                             <span class="text-sm font-black leading-snug break-words line-through">${escapeHtml(hintText)}</span>
-                            <span class="px-2 py-0.5 rounded-full bg-amber-700 text-white text-[10px] font-black">已玩過</span>
+                            <span class="px-2 py-0.5 rounded-full bg-slate-500 text-white text-[10px] font-black">已玩過</span>
                         </div>`;
                     }
                     return `

@@ -118,16 +118,16 @@ function renderMusicHostSection({ currentQ, safeQIdx, musicList, isEnlarged = fa
                         const cnt = isPlayed ? 0 : (counts[key] || 0);
                         const pct = isPlayed ? 0 : Math.round((cnt / maxCount) * 100);
                         return `
-                        <div class="${isEnlarged ? 'p-4' : 'p-3'} rounded-xl border flex flex-col gap-1.5 ${isPlayed ? 'bg-amber-50/90 border-amber-300 opacity-80' : 'bg-white border-slate-200'}">
+                        <div class="${isEnlarged ? 'p-4' : 'p-3'} rounded-xl border flex flex-col gap-1.5 ${isPlayed ? 'bg-slate-100 border-slate-300 opacity-75' : 'bg-white border-slate-200'}">
                             <div class="flex justify-between items-start gap-2">
                                 <div class="min-w-0">
-                                    <span class="${isEnlarged ? 'text-base md:text-lg' : 'text-xs md:text-sm'} font-black leading-snug break-words ${isPlayed ? 'text-amber-800 line-through' : 'text-slate-900'}">${escapeHtml(hintText)}</span>
-                                    ${isPlayed ? '<span class="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-amber-600 text-white text-[10px] font-black align-middle">已玩過</span>' : ''}
+                                    <span class="${isEnlarged ? 'text-base md:text-lg' : 'text-xs md:text-sm'} font-black leading-snug break-words ${isPlayed ? 'text-slate-500 line-through' : 'text-slate-900'}">${escapeHtml(hintText)}</span>
+                                    ${isPlayed ? '<span class="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-slate-500 text-white text-[10px] font-black align-middle">已玩過</span>' : ''}
                                 </div>
-                                <span class="${isEnlarged ? 'text-lg md:text-xl' : 'text-sm'} font-black shrink-0 ${isPlayed ? 'text-amber-700' : 'text-indigo-600'}">${isPlayed ? '—' : `${cnt} 票`}</span>
+                                <span class="${isEnlarged ? 'text-lg md:text-xl' : 'text-sm'} font-black shrink-0 ${isPlayed ? 'text-slate-500' : 'text-indigo-600'}">${isPlayed ? '—' : `${cnt} 票`}</span>
                             </div>
                             <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
-                                <div class="h-full transition-all duration-300 ${isPlayed ? 'bg-amber-400' : 'bg-indigo-500'}" style="width:${pct}%"></div>
+                                <div class="h-full transition-all duration-300 ${isPlayed ? 'bg-slate-400' : 'bg-indigo-500'}" style="width:${pct}%"></div>
                             </div>
                         </div>`;
                     }).join('')}
