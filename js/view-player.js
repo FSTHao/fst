@@ -43,36 +43,37 @@ function renderMusicPlayerSection(ctx) {
     const myVote = (myKey && state.musicVotes && typeof state.musicVotes === 'object') ? state.musicVotes[myKey] : null;
 
     if (state.status === 'MUSIC_VOTE') {
+        const voteSlotList = ['A', 'B', 'C', 'D', 'E', 'F'];
+        const hintMap = {};
+        (Array.isArray(state.musicQuestions) ? state.musicQuestions : []).forEach(q => {
+            if (q && q.slot && !hintMap[q.slot]) {
+                hintMap[q.slot] = (q.hint && String(q.hint).trim()) ? String(q.hint).trim() : '神秘歌曲';
+            }
+        });
         if (myVote) {
+            const votedSlot = myVote.slot || myVote.combo || '';
             return `
             <div class="p-6 bg-white rounded-3xl shadow-md text-center border-2 border-emerald-200">
                 <div class="text-4xl mb-2">✅</div>
                 <div class="text-xl font-black text-emerald-700">投票完成！</div>
-                <div class="text-slate-600 font-bold mt-2">您選擇了：<span class="text-indigo-700 font-black">${escapeHtml(myVote.combo || '')}</span></div>
+                <div class="text-slate-600 font-bold mt-2">您選擇了：<span class="text-indigo-700 font-black">歌曲 ${escapeHtml(votedSlot)}（${escapeHtml(hintMap[votedSlot] || '神秘歌曲')}）</span></div>
                 <div class="text-xs text-slate-400 mt-3">請等待主持人鎖定最高票並開始播放音樂…</div>
             </div>`;
         }
-        if (!state.musicMyEra) {
-            return `
-            <div class="p-5 bg-white rounded-3xl shadow-md border-2 border-indigo-200">
-                <div class="text-center font-black text-lg text-indigo-800 mb-3">🎵 第一步：請選擇年代</div>
-                <div class="grid grid-cols-3 gap-3">
-                    ${['老','中','青'].map(era => `
-                        <button onclick="selectMusicEraLocal('${era}')" class="py-6 rounded-2xl bg-indigo-600 active:scale-95 text-white font-black text-2xl shadow">${era}</button>
-                    `).join('')}
-                </div>
-            </div>`;
-        }
         return `
-        <div class="p-5 bg-white rounded-3xl shadow-md border-2 border-indigo-200">
-            <div class="text-center font-black text-lg text-indigo-800 mb-1">🎵 第二步：請選擇語言</div>
-            <div class="text-center text-xs text-slate-500 font-bold mb-3">已選年代：${escapeHtml(state.musicMyEra)}（點選語言即完成投票）</div>
-            <div class="grid grid-cols-2 gap-3 mb-3">
-                ${['國語','台語'].map(lang => `
-                    <button onclick="submitMusicComboVote('${lang}')" class="py-6 rounded-2xl bg-emerald-600 active:scale-95 text-white font-black text-2xl shadow">${lang}</button>
+        <div class="p-5 bg-white rounded-3xl shadow-md border-2 border-indigo-200 space-y-4">
+            <div class="text-center space-y-1">
+                <div class="text-lg font-black text-slate-900">猜歌大賽｜選出你最期待的歌曲</div>
+                <div class="text-xs font-bold text-slate-500">請選出一首你認為最有機會猜中，或最期待聽到的歌曲。</div>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+                ${voteSlotList.map(slot => `
+                    <button type="button" onclick="submitMusicComboVote('${slot}')" class="py-5 px-2 rounded-2xl bg-slate-900 hover:bg-indigo-700 active:scale-95 text-white border border-slate-700 shadow flex flex-col items-center justify-center gap-1 transition cursor-pointer">
+                        <span class="text-3xl font-black leading-none">${slot}</span>
+                        <span class="text-[11px] font-bold text-slate-300 truncate max-w-full">${escapeHtml(hintMap[slot] || '神秘歌曲')}</span>
+                    </button>
                 `).join('')}
             </div>
-            <button onclick="state.musicMyEra=''; window.renderApp();" class="w-full py-2 btn-secondary rounded-xl text-xs">← 返回重選年代</button>
         </div>`;
     }
 

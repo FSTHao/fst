@@ -83,30 +83,42 @@ export function renderHostAwardsOverlay(awardList) {
 function renderMusicHostSection({ currentQ, safeQIdx, musicList, isEnlarged = false }) {
     const isVote = state.status === 'MUSIC_VOTE';
     const votes = Object.values(state.musicVotes || {});
-    const combos = ['老-國語', '老-台語', '中-國語', '中-台語', '青-國語', '青-台語'];
+    const slots = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const hintMap = {};
+    (Array.isArray(state.musicQuestions) ? state.musicQuestions : []).forEach(q => {
+        if (q && q.slot && !hintMap[q.slot]) {
+            hintMap[q.slot] = (q.hint && String(q.hint).trim()) ? String(q.hint).trim() : '神秘歌曲';
+        }
+    });
     const counts = {};
-    combos.forEach(c => counts[c] = 0);
-    votes.forEach(v => { if (v && v.combo) counts[v.combo] = (counts[v.combo] || 0) + 1; });
+    slots.forEach(s => counts[s] = 0);
+    votes.forEach(v => {
+        const key = v && (v.slot || v.combo);
+        if (key && counts[key] !== undefined) counts[key] += 1;
+    });
     const maxCount = Math.max(1, ...Object.values(counts));
 
     if (isVote) {
         return `
         <div class="glass-card border-2 border-indigo-500 rounded-2xl overflow-hidden shadow-md">
             <div class="bg-[#1e3a5f] text-white ${isEnlarged ? 'px-6 py-3.5' : 'px-5 py-2.5'} flex justify-between items-center gap-2 flex-wrap">
-                <span class="px-2.5 py-0.5 bg-indigo-600 text-white rounded-md ${isEnlarged ? 'text-sm md:text-base' : 'text-xs'} font-black tracking-wide">🎵 音樂猜歌模式・第一階段投票</span>
+                <span class="px-2.5 py-0.5 bg-indigo-600 text-white rounded-md ${isEnlarged ? 'text-sm md:text-base' : 'text-xs'} font-black tracking-wide">🎵 猜歌大賽｜選出你最期待的歌曲</span>
                 <span class="${isEnlarged ? 'text-sm md:text-base' : 'text-xs'} font-bold text-indigo-200">目前累計投票：${votes.length} 人</span>
             </div>
             <div class="${isEnlarged ? 'p-6 md:p-8 space-y-5' : 'p-4 md:p-5 space-y-3'}">
-                <h2 class="${isEnlarged ? 'text-2xl md:text-4xl' : 'text-lg md:text-xl'} font-black text-gray-900 leading-snug">請用手機選擇「年代 ＋ 語言」</h2>
+                <h2 class="${isEnlarged ? 'text-xl md:text-2xl' : 'text-base md:text-lg'} font-black text-gray-900 leading-snug">請選出一首你認為最有機會猜中，或最期待聽到的歌曲。</h2>
                 <div class="grid grid-cols-2 md:grid-cols-3 ${isEnlarged ? 'gap-4' : 'gap-2.5'}">
-                    ${combos.map(c => {
-                        const cnt = counts[c] || 0;
+                    ${slots.map(s => {
+                        const cnt = counts[s] || 0;
                         const pct = Math.round((cnt / maxCount) * 100);
                         return `
-                        <div class="${isEnlarged ? 'p-4' : 'p-3'} rounded-xl bg-white border border-slate-200">
-                            <div class="flex justify-between items-center mb-1.5">
-                                <span class="${isEnlarged ? 'text-base md:text-lg' : 'text-sm'} font-black text-slate-800">${c}</span>
-                                <span class="${isEnlarged ? 'text-lg md:text-xl' : 'text-sm'} font-black text-indigo-600">${cnt} 票</span>
+                        <div class="${isEnlarged ? 'p-4' : 'p-3'} rounded-xl bg-white border border-slate-200 flex flex-col gap-1.5">
+                            <div class="flex justify-between items-center">
+                                <div class="flex items-baseline gap-2 min-w-0">
+                                    <span class="${isEnlarged ? 'text-2xl md:text-3xl' : 'text-xl'} font-black text-slate-900 leading-none">${s}</span>
+                                    <span class="${isEnlarged ? 'text-sm' : 'text-xs'} font-bold text-slate-500 truncate">${escapeHtml(hintMap[s] || '神秘歌曲')}</span>
+                                </div>
+                                <span class="${isEnlarged ? 'text-lg md:text-xl' : 'text-sm'} font-black text-indigo-600 shrink-0">${cnt} 票</span>
                             </div>
                             <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
                                 <div class="h-full bg-indigo-500 transition-all duration-300" style="width:${pct}%"></div>
@@ -121,8 +133,8 @@ function renderMusicHostSection({ currentQ, safeQIdx, musicList, isEnlarged = fa
     const safeMusicQ = currentQ || { question: '尚未設定音樂題目', options: {} };
     const useFull = Boolean(state.musicControl && state.musicControl.useFull);
     const activeSrc = useFull ? (safeMusicQ.fullAudioUrl || safeMusicQ.audioUrl || '') : (safeMusicQ.audioUrl || '');
-    const dirLabel = (state.musicEraFilter && state.musicLangFilter)
-        ? `${state.musicEraFilter}・${state.musicLangFilter}`
+    const dirLabel = state.musicSlotFilter
+        ? `神秘歌曲 ${state.musicSlotFilter}`
         : '全部音樂題';
 
     return `

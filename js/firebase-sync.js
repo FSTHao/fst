@@ -416,6 +416,7 @@ export function initFirebaseRoom() {
                 if (Array.isArray(data.musicQuestions) && !state.showMusicEditModal) {
                     state.musicQuestions = normalizeMusicQuestions(data.musicQuestions);
                 }
+                if (typeof data.musicSlotFilter === 'string') state.musicSlotFilter = data.musicSlotFilter;
                 if (typeof data.musicEraFilter === 'string') state.musicEraFilter = data.musicEraFilter;
                 if (typeof data.musicLangFilter === 'string') state.musicLangFilter = data.musicLangFilter;
                 state.musicVotes = (data.musicVotes && typeof data.musicVotes === 'object') ? data.musicVotes : {};
@@ -748,10 +749,9 @@ export async function playerSelectOption(optionKey) {
             const allM = normalizeMusicQuestions(Array.isArray(data.musicQuestions) ? data.musicQuestions : state.musicQuestions);
             const enabledM = allM.filter(q => q.enabled !== false);
             const baseM = enabledM.length > 0 ? enabledM : allM;
-            const eraF = (typeof data.musicEraFilter === 'string') ? data.musicEraFilter : state.musicEraFilter;
-            const langF = (typeof data.musicLangFilter === 'string') ? data.musicLangFilter : state.musicLangFilter;
-            if (eraF && langF) {
-                const matchedM = baseM.filter(q => q.era === eraF && q.lang === langF);
+            const slotF = (typeof data.musicSlotFilter === 'string') ? data.musicSlotFilter : state.musicSlotFilter;
+            if (slotF) {
+                const matchedM = baseM.filter(q => q.slot === slotF);
                 remoteQList = matchedM.length > 0 ? matchedM : baseM;
             } else {
                 remoteQList = baseM;
@@ -1569,8 +1569,8 @@ export function getCurrentMusicList() {
     const all = normalizeMusicQuestions(state.musicQuestions);
     const enabled = all.filter(q => q.enabled !== false);
     const base = enabled.length > 0 ? enabled : all;
-    if (state.musicEraFilter && state.musicLangFilter) {
-        const matched = base.filter(q => q.era === state.musicEraFilter && q.lang === state.musicLangFilter);
+    if (state.musicSlotFilter) {
+        const matched = base.filter(q => q.slot === state.musicSlotFilter);
         if (matched.length > 0) return matched;
     }
     return base;
@@ -1580,6 +1580,7 @@ export async function startMusicMode() {
     state.gamePhase = 'MUSIC';
     state.status = 'MUSIC_VOTE';
     state.currentQIndex = 0;
+    state.musicSlotFilter = '';
     state.musicEraFilter = '';
     state.musicLangFilter = '';
     state.musicVotes = {};
@@ -1594,6 +1595,7 @@ export async function startMusicMode() {
             gamePhase: 'MUSIC',
             status: 'MUSIC_VOTE',
             currentQIndex: 0,
+            musicSlotFilter: '',
             musicEraFilter: '',
             musicLangFilter: '',
             musicVotes: null,
@@ -1607,17 +1609,16 @@ export async function startMusicMode() {
     renderCallback();
 }
 
-export async function selectMusicEraLocal(era) {
-    if (!['老', '中', '青'].includes(era)) return;
-    state.musicMyEra = era;
+export async function selectMusicEraLocal(slot) {
+    if (!['A', 'B', 'C', 'D', 'E', 'F'].includes(slot)) return;
+    state.musicMyEra = slot;
     renderCallback();
 }
 
-export async function submitMusicComboVote(lang) {
+export async function submitMusicComboVote(slot) {
     if (!state.isJoined || state.gamePhase !== 'MUSIC' || state.status !== 'MUSIC_VOTE') return;
-    const era = state.musicMyEra;
-    if (!['老', '中', '青'].includes(era)) return;
-    if (!['國語', '台語'].includes(lang)) return;
+    const chosenSlot = String(slot || '').toUpperCase();
+    if (!['A', 'B', 'C', 'D', 'E', 'F'].includes(chosenSlot)) return;
     const idKey = state.userProfile.identityKey;
     if (!idKey || !db || !roomRef) return;
 
@@ -1626,9 +1627,8 @@ export async function submitMusicComboVote(lang) {
         identityKey: idKey,
         name: state.userProfile.name,
         dept: state.userProfile.dept || '未填寫',
-        era,
-        lang,
-        combo: `${era}-${lang}`,
+        slot: chosenSlot,
+        combo: chosenSlot,
         votedAt: Date.now()
     });
     playSound('correct');
@@ -1644,22 +1644,20 @@ export async function musicAction(action) {
     if (action === 'LOCK_AND_START') {
         const counts = {};
         Object.values(state.musicVotes || {}).forEach(v => {
-            if (v && v.combo) counts[v.combo] = (counts[v.combo] || 0) + 1;
+            const key = v && (v.slot || v.combo);
+            if (key) counts[key] = (counts[key] || 0) + 1;
         });
-        let bestCombo = '';
+        let bestSlot = '';
         let bestCount = -1;
-        Object.entries(counts).forEach(([combo, c]) => {
-            if (c > bestCount) { bestCount = c; bestCombo = combo; }
+        Object.entries(counts).forEach(([slotKey, c]) => {
+            if (c > bestCount) { bestCount = c; bestSlot = slotKey; }
         });
-        let era = '';
-        let lang = '';
-        if (bestCombo && bestCombo.includes('-')) {
-            [era, lang] = bestCombo.split('-');
-        }
-        state.musicEraFilter = era;
-        state.musicLangFilter = lang;
-        updates.musicEraFilter = era;
-        updates.musicLangFilter = lang;
+        state.musicSlotFilter = bestSlot;
+        state.musicEraFilter = '';
+        state.musicLangFilter = '';
+        updates.musicSlotFilter = bestSlot;
+        updates.musicEraFilter = '';
+        updates.musicLangFilter = '';
         updates.currentQIndex = 0;
         updates.status = 'IDLE';
         updates.startTime = 0;
@@ -1705,6 +1703,7 @@ export async function musicAction(action) {
         updates.buzzes = null;
         updates.buzzesById = null;
         updates.musicVotes = null;
+        updates.musicSlotFilter = '';
         updates.musicEraFilter = '';
         updates.musicLangFilter = '';
         updates.answerRevealed = false;

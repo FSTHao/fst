@@ -218,13 +218,15 @@ export const defaultBonusQuestions = [
 ];
 
 
+export const MUSIC_SLOTS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
 export const defaultMusicQuestions = [
     {
         id: 201,
-        era: "老",
-        lang: "台語",
+        slot: "A",
+        hint: "神秘歌曲",
         enabled: true,
-        question: "【音樂猜歌】請問這首經典老台語歌的歌名是？",
+        question: "【神秘歌曲 A】請問這首歌的歌名是？",
         audioUrl: "./assets/music_01.mp3",
         fullAudioUrl: "./assets/music_01_full.mp3",
         options: { A: "愛拚才會贏", B: "家後", C: "浪子回頭", D: "舞女" },
@@ -232,10 +234,10 @@ export const defaultMusicQuestions = [
     },
     {
         id: 202,
-        era: "中",
-        lang: "國語",
+        slot: "B",
+        hint: "神秘歌曲",
         enabled: true,
-        question: "【音樂猜歌】請問這首經典國語歌的歌名是？",
+        question: "【神秘歌曲 B】請問這首歌的歌名是？",
         audioUrl: "./assets/music_02.mp3",
         fullAudioUrl: "./assets/music_02_full.mp3",
         options: { A: "晴天", B: "稻香", C: "十年", D: "小幸運" },
@@ -243,35 +245,72 @@ export const defaultMusicQuestions = [
     },
     {
         id: 203,
-        era: "青",
-        lang: "國語",
+        slot: "C",
+        hint: "神秘歌曲",
         enabled: true,
-        question: "【音樂猜歌】請問這首熱門國語歌的歌名是？",
+        question: "【神秘歌曲 C】請問這首歌的歌名是？",
         audioUrl: "./assets/music_03.mp3",
         fullAudioUrl: "./assets/music_03_full.mp3",
         options: { A: "想見你想見你想見你", B: "如果可以", C: "魚仔", D: "刻在我心底的名字" },
+        correctOption: "A"
+    },
+    {
+        id: 204,
+        slot: "D",
+        hint: "神秘歌曲",
+        enabled: true,
+        question: "【神秘歌曲 D】請問這首歌的歌名是？",
+        audioUrl: "./assets/music_04.mp3",
+        fullAudioUrl: "./assets/music_04_full.mp3",
+        options: { A: "告白氣球", B: "小幸運", C: "體面", D: "光年之外" },
+        correctOption: "A"
+    },
+    {
+        id: 205,
+        slot: "E",
+        hint: "神秘歌曲",
+        enabled: true,
+        question: "【神秘歌曲 E】請問這首歌的歌名是？",
+        audioUrl: "./assets/music_05.mp3",
+        fullAudioUrl: "./assets/music_05_full.mp3",
+        options: { A: "月亮代表我的心", B: "海闊天空", C: "朋友", D: "吻別" },
+        correctOption: "A"
+    },
+    {
+        id: 206,
+        slot: "F",
+        hint: "神秘歌曲",
+        enabled: true,
+        question: "【神秘歌曲 F】請問這首歌的歌名是？",
+        audioUrl: "./assets/music_06.mp3",
+        fullAudioUrl: "./assets/music_06_full.mp3",
+        options: { A: "追追追", B: "金包銀", C: "無人熟識", D: "甲你攬牢牢" },
         correctOption: "A"
     }
 ];
 
 export function normalizeMusicQuestions(list) {
     if (!Array.isArray(list) || list.length === 0) return defaultMusicQuestions.slice();
-    return list.map((q, idx) => ({
-        id: q.id || (200 + idx + 1),
-        era: ['老', '中', '青'].includes(q.era) ? q.era : '中',
-        lang: ['國語', '台語'].includes(q.lang) ? q.lang : '國語',
-        enabled: q.enabled !== false,
-        question: q.question || '【音樂猜歌】請問這首歌的歌名是？',
-        audioUrl: String(q.audioUrl || '').trim(),
-        fullAudioUrl: String(q.fullAudioUrl || '').trim(),
-        options: {
-            A: (q.options && q.options.A) || '選項 A',
-            B: (q.options && q.options.B) || '選項 B',
-            C: (q.options && q.options.C) || '選項 C',
-            D: (q.options && q.options.D) || '選項 D'
-        },
-        correctOption: ['A', 'B', 'C', 'D'].includes(q.correctOption) ? q.correctOption : (['A', 'B', 'C', 'D'].includes(q.answer) ? q.answer : 'A')
-    }));
+    return list.map((q, idx) => {
+        const fallbackSlot = MUSIC_SLOTS[idx % MUSIC_SLOTS.length] || 'A';
+        const slot = MUSIC_SLOTS.includes(q.slot) ? q.slot : fallbackSlot;
+        return {
+            id: q.id || (200 + idx + 1),
+            slot,
+            hint: (typeof q.hint === 'string' && q.hint.trim()) ? q.hint.trim() : '神秘歌曲',
+            enabled: q.enabled !== false,
+            question: q.question || `【神秘歌曲 ${slot}】請問這首歌的歌名是？`,
+            audioUrl: String(q.audioUrl || '').trim(),
+            fullAudioUrl: String(q.fullAudioUrl || '').trim(),
+            options: {
+                A: (q.options && q.options.A) || '選項 A',
+                B: (q.options && q.options.B) || '選項 B',
+                C: (q.options && q.options.C) || '選項 C',
+                D: (q.options && q.options.D) || '選項 D'
+            },
+            correctOption: ['A', 'B', 'C', 'D'].includes(q.correctOption) ? q.correctOption : (['A', 'B', 'C', 'D'].includes(q.answer) ? q.answer : 'A')
+        };
+    });
 }
 
 export function normalizeTestFoulPenalty(val) {
@@ -621,6 +660,7 @@ export const state = {
     soundEnabled: true,
     hotelWifi: { ssid: '', password: '' },
     musicQuestions: defaultMusicQuestions.slice(),
+    musicSlotFilter: '',
     musicEraFilter: '',
     musicLangFilter: '',
     musicVotes: {},
