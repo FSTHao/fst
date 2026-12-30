@@ -367,8 +367,9 @@ export function renderConsoleView({
                                     <div class="text-xs font-bold text-slate-600">投票中（已投 ${Object.keys(state.musicVotes || {}).length} / ${playerCount} 人）</div>
                                     <div class="grid grid-cols-2 gap-2">
                                         <button onclick="musicAction('LOCK_AND_START')" class="py-2 bg-emerald-600 hover:bg-emerald-700 hover:shadow-md active:scale-[0.98] text-white font-black rounded-xl text-xs shadow transition cursor-pointer">✅ 鎖定最高票並開始</button>
-                                        <button onclick="musicAction('RESET_VOTE')" class="py-2 btn-secondary rounded-xl text-xs">🔄 重置投票</button>
+                                        <button onclick="musicAction('RESET_VOTE')" class="py-2 btn-secondary rounded-xl text-xs">🔄 重置本輪票數</button>
                                     </div>
+                                    <button onclick="if(confirm('確定要清空所有「已玩過」的歌曲紀錄嗎？')) musicAction('RESET_PLAYED')" class="w-full py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-bold rounded-xl text-xs transition cursor-pointer">🧹 重置音樂已玩紀錄</button>
                                 ` : `
                                     <div class="grid grid-cols-3 gap-2">
                                         <button onclick="sendMusicControl('PLAY', false)" class="py-2 bg-emerald-600 hover:bg-emerald-700 hover:shadow-md active:scale-[0.98] text-white font-black rounded-xl text-xs shadow transition cursor-pointer">▶ 播放</button>
@@ -388,6 +389,7 @@ export function renderConsoleView({
                                         <button onclick="musicAction('NEXT')" class="py-1.5 btn-secondary rounded-xl text-xs">下一題投票 ➡</button>
                                         <button onclick="musicAction('RESET_VOTE')" class="py-1.5 btn-secondary rounded-xl text-xs">重新投票</button>
                                     </div>
+                                    <button onclick="if(confirm('確定要清空所有「已玩過」的歌曲紀錄嗎？')) musicAction('RESET_PLAYED')" class="w-full py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-bold rounded-xl text-xs transition cursor-pointer">🧹 重置音樂已玩紀錄</button>
                                 `}
                                 <button onclick="returnToRegularGame()" class="w-full py-2 btn-secondary rounded-xl text-xs">↩ 切回正規題目</button>
                             </div>

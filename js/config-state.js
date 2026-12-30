@@ -664,6 +664,7 @@ export const state = {
     musicEraFilter: '',
     musicLangFilter: '',
     musicPlayedKeys: [],
+    musicPlayedMap: {},
     musicVotes: {},
     musicMyEra: '',
     musicControl: { action: 'PAUSE', useFull: false, nonce: 0 },

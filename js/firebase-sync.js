@@ -420,21 +420,23 @@ export function initFirebaseRoom() {
                 if (typeof data.musicEraFilter === 'string') state.musicEraFilter = data.musicEraFilter;
                 if (typeof data.musicLangFilter === 'string') state.musicLangFilter = data.musicLangFilter;
                 if (data.musicPlayedMap && typeof data.musicPlayedMap === 'object') {
-                    const mapKeys = Object.keys(data.musicPlayedMap).filter(k => data.musicPlayedMap[k]);
-                    state.musicPlayedMap = data.musicPlayedMap;
+                    const mapKeys = Object.keys(data.musicPlayedMap).filter(k => data.musicPlayedMap[k]).map(k => String(k).trim()).filter(Boolean);
+                    state.musicPlayedMap = Object.fromEntries(mapKeys.map(k => [k, true]));
                     state.musicPlayedKeys = mapKeys;
-                } else if (data.musicPlayedMap === null) {
-                    state.musicPlayedMap = {};
-                    state.musicPlayedKeys = [];
                 } else if (Array.isArray(data.musicPlayedKeys)) {
-                    state.musicPlayedKeys = data.musicPlayedKeys.map(k => String(k || '').trim()).filter(Boolean);
-                    state.musicPlayedMap = Object.fromEntries(state.musicPlayedKeys.map(k => [k, true]));
+                    const arrKeys = data.musicPlayedKeys.map(k => String(k || '').trim()).filter(Boolean);
+                    state.musicPlayedKeys = arrKeys;
+                    state.musicPlayedMap = Object.fromEntries(arrKeys.map(k => [k, true]));
                 } else if (data.musicPlayedKeys && typeof data.musicPlayedKeys === 'object') {
-                    state.musicPlayedKeys = Object.keys(data.musicPlayedKeys).filter(k => data.musicPlayedKeys[k]);
-                    state.musicPlayedMap = data.musicPlayedKeys;
-                } else if (data.musicPlayedKeys === null) {
-                    state.musicPlayedKeys = [];
+                    const objKeys = Object.keys(data.musicPlayedKeys).filter(k => data.musicPlayedKeys[k]).map(k => String(k).trim()).filter(Boolean);
+                    state.musicPlayedKeys = objKeys;
+                    state.musicPlayedMap = Object.fromEntries(objKeys.map(k => [k, true]));
+                } else if (!('musicPlayedMap' in data) && !('musicPlayedKeys' in data)) {
                     state.musicPlayedMap = {};
+                    state.musicPlayedKeys = [];
+                } else if (data.musicPlayedMap === null && (data.musicPlayedKeys === null || !('musicPlayedKeys' in data))) {
+                    state.musicPlayedMap = {};
+                    state.musicPlayedKeys = [];
                 }
                 state.musicVotes = (data.musicVotes && typeof data.musicVotes === 'object') ? data.musicVotes : {};
                 if (data.musicControl && typeof data.musicControl === 'object') {
@@ -1600,8 +1602,6 @@ export async function startMusicMode() {
     state.musicSlotFilter = '';
     state.musicEraFilter = '';
     state.musicLangFilter = '';
-    state.musicPlayedKeys = [];
-    state.musicPlayedMap = {};
     state.musicVotes = {};
     state.musicMyEra = '';
     state.answerRevealed = false;
@@ -1617,8 +1617,6 @@ export async function startMusicMode() {
             musicSlotFilter: '',
             musicEraFilter: '',
             musicLangFilter: '',
-            musicPlayedKeys: null,
-            musicPlayedMap: null,
             musicVotes: null,
             answerRevealed: false,
             buzzes: null,
@@ -1770,6 +1768,24 @@ export async function musicAction(action) {
         updates.answerRevealed = false;
         updates.musicControl = { action: 'PAUSE', useFull: false, nonce: Date.now() };
         state.musicMyEra = '';
+        playSound('click');
+    } else if (action === 'RESET_PLAYED') {
+        state.musicPlayedKeys = [];
+        state.musicPlayedMap = {};
+        state.musicMyEra = '';
+        updates.musicPlayedKeys = null;
+        updates.musicPlayedMap = null;
+        updates.musicVotes = null;
+        updates.musicSlotFilter = '';
+        updates.musicEraFilter = '';
+        updates.musicLangFilter = '';
+        updates.status = 'MUSIC_VOTE';
+        updates.currentQIndex = 0;
+        updates.startTime = 0;
+        updates.buzzes = null;
+        updates.buzzesById = null;
+        updates.answerRevealed = false;
+        updates.musicControl = { action: 'PAUSE', useFull: false, nonce: Date.now() };
         playSound('click');
     }
     await update(roomRef, updates);
