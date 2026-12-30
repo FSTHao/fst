@@ -46,7 +46,10 @@ function renderMusicPlayerSection(ctx) {
         const allM = Array.isArray(state.musicQuestions) ? state.musicQuestions : [];
         const enabledM = allM.filter(q => q && q.enabled !== false);
         const voteList = enabledM.length > 0 ? enabledM : allM;
-        const playedSet = new Set((Array.isArray(state.musicPlayedKeys) ? state.musicPlayedKeys : []).map(k => String(k || '').trim()));
+        const playedSet = new Set([
+            ...(Array.isArray(state.musicPlayedKeys) ? state.musicPlayedKeys : []),
+            ...Object.keys((state.musicPlayedMap && typeof state.musicPlayedMap === 'object') ? state.musicPlayedMap : {}).filter(k => state.musicPlayedMap[k])
+        ].map(k => String(k || '').trim()).filter(Boolean));
         const hintById = {};
         voteList.forEach(q => {
             const qId = String(q.id || q.slot || '');

@@ -95,7 +95,10 @@ function renderMusicHostSection({ currentQ, safeQIdx, musicList, isEnlarged = fa
         const key = String((v && (v.slot || v.combo)) || '');
         if (key && counts[key] !== undefined) counts[key] += 1;
     });
-    const playedSet = new Set((Array.isArray(state.musicPlayedKeys) ? state.musicPlayedKeys : []).map(k => String(k || '').trim()));
+    const playedSet = new Set([
+            ...(Array.isArray(state.musicPlayedKeys) ? state.musicPlayedKeys : []),
+            ...Object.keys((state.musicPlayedMap && typeof state.musicPlayedMap === 'object') ? state.musicPlayedMap : {}).filter(k => state.musicPlayedMap[k])
+        ].map(k => String(k || '').trim()).filter(Boolean));
     const maxCount = Math.max(1, ...Object.values(counts));
 
     if (isVote) {

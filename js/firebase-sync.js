@@ -419,12 +419,22 @@ export function initFirebaseRoom() {
                 if (typeof data.musicSlotFilter === 'string') state.musicSlotFilter = data.musicSlotFilter;
                 if (typeof data.musicEraFilter === 'string') state.musicEraFilter = data.musicEraFilter;
                 if (typeof data.musicLangFilter === 'string') state.musicLangFilter = data.musicLangFilter;
-                if (Array.isArray(data.musicPlayedKeys)) {
+                if (data.musicPlayedMap && typeof data.musicPlayedMap === 'object') {
+                    const mapKeys = Object.keys(data.musicPlayedMap).filter(k => data.musicPlayedMap[k]);
+                    state.musicPlayedMap = data.musicPlayedMap;
+                    state.musicPlayedKeys = mapKeys;
+                } else if (data.musicPlayedMap === null) {
+                    state.musicPlayedMap = {};
+                    state.musicPlayedKeys = [];
+                } else if (Array.isArray(data.musicPlayedKeys)) {
                     state.musicPlayedKeys = data.musicPlayedKeys.map(k => String(k || '').trim()).filter(Boolean);
+                    state.musicPlayedMap = Object.fromEntries(state.musicPlayedKeys.map(k => [k, true]));
                 } else if (data.musicPlayedKeys && typeof data.musicPlayedKeys === 'object') {
                     state.musicPlayedKeys = Object.keys(data.musicPlayedKeys).filter(k => data.musicPlayedKeys[k]);
+                    state.musicPlayedMap = data.musicPlayedKeys;
                 } else if (data.musicPlayedKeys === null) {
                     state.musicPlayedKeys = [];
+                    state.musicPlayedMap = {};
                 }
                 state.musicVotes = (data.musicVotes && typeof data.musicVotes === 'object') ? data.musicVotes : {};
                 if (data.musicControl && typeof data.musicControl === 'object') {
@@ -1591,6 +1601,7 @@ export async function startMusicMode() {
     state.musicEraFilter = '';
     state.musicLangFilter = '';
     state.musicPlayedKeys = [];
+    state.musicPlayedMap = {};
     state.musicVotes = {};
     state.musicMyEra = '';
     state.answerRevealed = false;
@@ -1606,7 +1617,8 @@ export async function startMusicMode() {
             musicSlotFilter: '',
             musicEraFilter: '',
             musicLangFilter: '',
-            musicPlayedKeys: [],
+            musicPlayedKeys: null,
+            musicPlayedMap: null,
             musicVotes: null,
             answerRevealed: false,
             buzzes: null,
@@ -1628,7 +1640,10 @@ export async function submitMusicComboVote(qKey) {
     if (!state.isJoined || state.gamePhase !== 'MUSIC' || state.status !== 'MUSIC_VOTE') return;
     const chosenKey = String(qKey || '').trim();
     if (!chosenKey) return;
-    const playedSet = new Set((Array.isArray(state.musicPlayedKeys) ? state.musicPlayedKeys : []).map(k => String(k || '').trim()));
+    const playedSet = new Set([
+            ...(Array.isArray(state.musicPlayedKeys) ? state.musicPlayedKeys : []),
+            ...Object.keys((state.musicPlayedMap && typeof state.musicPlayedMap === 'object') ? state.musicPlayedMap : {}).filter(k => state.musicPlayedMap[k])
+        ].map(k => String(k || '').trim()).filter(Boolean));
     if (playedSet.has(chosenKey)) return;
     const idKey = state.userProfile.identityKey;
     if (!idKey || !db || !roomRef) return;
@@ -1658,7 +1673,11 @@ export async function musicAction(action) {
     const updates = { gamePhase: 'MUSIC' };
 
     if (action === 'LOCK_AND_START') {
-        const playedSet = new Set((Array.isArray(state.musicPlayedKeys) ? state.musicPlayedKeys : []).map(k => String(k || '').trim()));
+        const mapKeys = (state.musicPlayedMap && typeof state.musicPlayedMap === 'object')
+            ? Object.keys(state.musicPlayedMap).filter(k => state.musicPlayedMap[k])
+            : [];
+        const basePlayedKeys = mapKeys.length > 0 ? mapKeys : (Array.isArray(state.musicPlayedKeys) ? state.musicPlayedKeys : []);
+        const playedSet = new Set(basePlayedKeys.map(k => String(k || '').trim()).filter(Boolean));
         const allM = normalizeMusicQuestions(state.musicQuestions);
         const enabledM = allM.filter(q => q && q.enabled !== false);
         const candidatePool = enabledM.length > 0 ? enabledM : allM;
@@ -1682,12 +1701,16 @@ export async function musicAction(action) {
         }
         if (bestSlot) playedSet.add(bestSlot);
         const nextPlayed = Array.from(playedSet);
+        const nextPlayedMap = {};
+        nextPlayed.forEach(k => { nextPlayedMap[k] = true; });
 
         state.musicPlayedKeys = nextPlayed;
+        state.musicPlayedMap = nextPlayedMap;
         state.musicSlotFilter = bestSlot;
         state.musicEraFilter = '';
         state.musicLangFilter = '';
         updates.musicPlayedKeys = nextPlayed;
+        updates.musicPlayedMap = nextPlayedMap;
         updates.musicSlotFilter = bestSlot;
         updates.musicEraFilter = '';
         updates.musicLangFilter = '';
