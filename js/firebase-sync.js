@@ -738,7 +738,7 @@ export async function kickPlayer(targetIdentityKey, playerName) {
 }
 
 export async function playerSelectOption(optionKey) {
-    if (!state.isJoined || state.myChoice !== null || state.isFouled) return;
+    if (!state.isJoined || state.myChoice !== null || state.isFouled || state.answerRevealed) return;
     if (state.gamePhase !== 'PLAYING' && state.gamePhase !== 'TEST' && state.gamePhase !== 'MUSIC') return;
 
     const now = Date.now();
@@ -755,6 +755,7 @@ export async function playerSelectOption(optionKey) {
         const snap = await get(roomRef);
         const data = snap.val() || {};
         if (data.gamePhase !== 'PLAYING' && data.gamePhase !== 'TEST' && data.gamePhase !== 'MUSIC') return;
+        if (Boolean(data.answerRevealed)) return;
         const isTestRemote = data.gamePhase === 'TEST';
         const isMusicRemote = data.gamePhase === 'MUSIC';
         const statusRemote = data.status;

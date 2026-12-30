@@ -134,7 +134,7 @@ function renderMusicPlayerSection(ctx) {
         </div>`;
     }
 
-    const isMusicIdle = state.status !== 'READY' && state.status !== 'GO';
+    const isMusicIdle = Boolean(state.answerRevealed) || (state.status !== 'READY' && state.status !== 'GO');
     const musicBtnCls = state.status === 'GO'
         ? 'border-red-500 bg-white active:bg-red-50 text-slate-900 shadow-md cursor-pointer'
         : state.status === 'READY'
