@@ -78,7 +78,7 @@ function renderMusicPlayerSection(ctx) {
                     const qSlot = String(q.slot || '').trim();
                     const qKey = qId || qSlot;
                     const hintText = (q.hint && String(q.hint).trim()) ? String(q.hint).trim() : '神秘歌曲';
-                    const isPlayed = (qId && playedSet.has(qId)) || (qSlot && playedSet.has(qSlot));
+                    const isPlayed = qId ? playedSet.has(qId) : (qSlot ? playedSet.has(qSlot) : false);
                     if (isPlayed) {
                         return `
                         <div aria-disabled="true" class="min-h-[84px] py-4 px-3 rounded-2xl bg-amber-200/90 text-amber-900 border-2 border-amber-400 flex flex-col items-center justify-center gap-1 text-center select-none pointer-events-none opacity-80">

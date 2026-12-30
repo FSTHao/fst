@@ -1651,7 +1651,7 @@ export async function submitMusicComboVote(qKey) {
     if (matchedQ) {
         const mId = String(matchedQ.id || '').trim();
         const mSlot = String(matchedQ.slot || '').trim();
-        if ((mId && playedSet.has(mId)) || (mSlot && playedSet.has(mSlot))) return;
+        if (mId ? playedSet.has(mId) : (mSlot ? playedSet.has(mSlot) : false)) return;
     }
     const hintText = matchedQ && matchedQ.hint ? String(matchedQ.hint).trim() : '神秘歌曲';
 
