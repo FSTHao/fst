@@ -592,14 +592,7 @@ function resolveInitialRole() {
         const hRole = String(hashParams.get('role') || '').trim().toLowerCase();
         if (['player', 'host', 'console'].includes(hRole)) return hRole;
     } catch (e) {}
-    try {
-        const ua = String(navigator.userAgent || '');
-        const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua);
-        const isNarrowScreen = typeof window.innerWidth === 'number' && window.innerWidth < 768;
-        const isCoarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-        if (isMobileUA || (isNarrowScreen && isCoarsePointer)) return 'player';
-    } catch (e) {}
-    return 'player';
+    return 'host';
 }
 const initialRole = resolveInitialRole();
 const roomKeySuffix = roomCode || 'none';
