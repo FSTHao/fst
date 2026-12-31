@@ -228,6 +228,7 @@ function bindGlobalHandlers(renderFn) {
             const url = new URL(window.location.href);
             url.searchParams.set('role', nextRole);
             url.searchParams.set('room', String(state.roomCode));
+            url.hash = `role=${encodeURIComponent(nextRole)}&room=${encodeURIComponent(String(state.roomCode))}`;
             window.history.replaceState({}, '', url.toString());
         } catch (e) {}
 

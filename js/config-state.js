@@ -557,6 +557,11 @@ function resolveInitialRoomCode() {
     const fromQuery = String(urlParams.get('room') || '').trim();
     if (fromQuery) return fromQuery;
     try {
+        const hash = String(window.location.hash || '');
+        const m = hash.match(/room=([A-Za-z0-9_-]+)/i);
+        if (m && m[1]) return m[1].trim();
+    } catch (e) {}
+    try {
         const fromStorage = String(localStorage.getItem('party_room_code') || '').trim();
         if (fromStorage) return fromStorage;
     } catch (e) {}
@@ -576,7 +581,27 @@ if (roomCode) {
     try { localStorage.setItem('party_room_code', roomCode); } catch (e) {}
 }
 
-const initialRole = urlParams.get('role') || 'host';
+function resolveInitialRole() {
+    const qRole = String(urlParams.get('role') || '').trim().toLowerCase();
+    if (['player', 'host', 'console'].includes(qRole)) return qRole;
+    try {
+        const hash = String(window.location.hash || '');
+        const hashMatch = hash.match(/role=(player|host|console)/i);
+        if (hashMatch && hashMatch[1]) return hashMatch[1].toLowerCase();
+        const hashParams = new URLSearchParams(hash.replace(/^#\?/, '').replace(/^#/, ''));
+        const hRole = String(hashParams.get('role') || '').trim().toLowerCase();
+        if (['player', 'host', 'console'].includes(hRole)) return hRole;
+    } catch (e) {}
+    try {
+        const ua = String(navigator.userAgent || '');
+        const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua);
+        const isNarrowScreen = typeof window.innerWidth === 'number' && window.innerWidth < 768;
+        const isCoarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+        if (isMobileUA || (isNarrowScreen && isCoarsePointer)) return 'player';
+    } catch (e) {}
+    return 'player';
+}
+const initialRole = resolveInitialRole();
 const roomKeySuffix = roomCode || 'none';
 export const authSessionKey = `fst_console_auth_${roomKeySuffix}`;
 export const savedProfileKey = `fst_player_profile_${roomKeySuffix}`;

@@ -62,8 +62,9 @@ function renderCloudLibraryBar(category, label) {
 
 export function renderModals() {
     const baseUrl = window.location.origin + window.location.pathname;
-    const playerQrUrl = `${baseUrl}?room=${encodeURIComponent(state.roomCode)}&role=player`;
-    const consoleQrUrl = `${baseUrl}?room=${encodeURIComponent(state.roomCode)}&role=console`;
+    const safeRoomCode = encodeURIComponent(state.roomCode);
+    const playerQrUrl = `${baseUrl}?room=${safeRoomCode}&role=player#role=player&room=${safeRoomCode}`;
+    const consoleQrUrl = `${baseUrl}?room=${safeRoomCode}&role=console#role=console&room=${safeRoomCode}`;
     const isConsoleQr = state.qrTargetRole === 'console';
     const activeQrUrl = isConsoleQr ? consoleQrUrl : playerQrUrl;
     const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(activeQrUrl)}`;
