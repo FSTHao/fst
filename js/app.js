@@ -478,12 +478,57 @@ function renderApp() {
 window.renderApp = renderApp;
 setRenderCallback(renderApp);
 
+function touchPlayerSession() {
+    if (state.role !== 'player' || !state.isJoined || !state.userProfile || !state.userProfile.identityKey) return;
+    try {
+        const key = `fst_player_profile_${state.roomCode || 'none'}`;
+        const raw = JSON.parse(localStorage.getItem(key) || 'null');
+        if (raw && raw.identityKey === state.userProfile.identityKey) {
+            raw.savedAt = Date.now();
+            localStorage.setItem(key, JSON.stringify(raw));
+        }
+    } catch (e) {}
+}
+
+function checkPlayerSessionExpiry() {
+    if (state.role !== 'player' || !state.isJoined) return;
+    try {
+        const key = `fst_player_profile_${state.roomCode || 'none'}`;
+        const raw = JSON.parse(localStorage.getItem(key) || 'null');
+        const lastAt = Number((raw && (raw.savedAt || raw.loginAt)) || 0);
+        if (!raw || !lastAt || (Date.now() - lastAt) > 60 * 1000) {
+            if (typeof window.resetPlayerData === 'function') {
+                window.resetPlayerData();
+            }
+        }
+    } catch (e) {}
+}
+
 window.addEventListener('DOMContentLoaded', async () => {
     renderApp();
     initFirebaseRoom();
     if (state.role === 'player' && state.isJoined && state.userProfile && state.userProfile.identityKey) {
-        setTimeout(() => { syncOnlinePresenceIfJoined(); }, 350);
+        setTimeout(async () => {
+            const ok = await syncOnlinePresenceIfJoined();
+            if (ok === false) {
+                alert('您的帳號已在其他裝置登入，請重新選擇人員！');
+                if (typeof window.resetPlayerData === 'function') window.resetPlayerData();
+            } else {
+                touchPlayerSession();
+            }
+        }, 350);
     }
+    ['click', 'touchstart'].forEach(evt => {
+        window.addEventListener(evt, () => {
+            if (state.role === 'player' && state.isJoined) touchPlayerSession();
+        }, { passive: true });
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && state.role === 'player' && state.isJoined) {
+            checkPlayerSessionExpiry();
+        }
+    });
+    setInterval(checkPlayerSessionExpiry, 10000);
 });
 
 window.setRoomCode = async (nextRoomCode) => {
@@ -493,6 +538,19 @@ window.setRoomCode = async (nextRoomCode) => {
 window.generateAndSetRoomCode = async () => {
     const code = String(Math.floor(1000 + Math.random() * 9000));
     await setRoomCode(code);
+};
+
+window.copyCurrentPlayerUrl = () => {
+    const url = window.location.href;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(url).then(() => {
+            alert('✅ 已複製網址！請開啟 Safari 或 Chrome 貼上前往。');
+        }).catch(() => {
+            window.prompt('請長按全選並複製以下網址，再貼至 Safari / Chrome 開啟：', url);
+        });
+    } else {
+        window.prompt('請長按全選並複製以下網址，再貼至 Safari / Chrome 開啟：', url);
+    }
 };
 
 window.promptRoomCodeModal = async () => {

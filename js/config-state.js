@@ -598,15 +598,24 @@ const initialRole = resolveInitialRole();
 const roomKeySuffix = roomCode || 'none';
 export const authSessionKey = `fst_console_auth_${roomKeySuffix}`;
 export const savedProfileKey = `fst_player_profile_${roomKeySuffix}`;
-
-if (initialRole === 'player') {
-    try { localStorage.removeItem(savedProfileKey); } catch (e) {}
-}
+export const PLAYER_SESSION_TTL_MS = 60 * 1000; // 1 分鐘（60 秒）
 
 let savedProfile = null;
-if (initialRole !== 'player') {
-    try { savedProfile = JSON.parse(localStorage.getItem(savedProfileKey) || 'null'); } catch (e) {}
-}
+try {
+    const rawSaved = JSON.parse(localStorage.getItem(savedProfileKey) || 'null');
+    if (rawSaved && rawSaved.name && rawSaved.identityKey) {
+        const lastActiveAt = Number(rawSaved.savedAt || rawSaved.loginAt || 0);
+        if (initialRole === 'player') {
+            if (lastActiveAt > 0 && (Date.now() - lastActiveAt) <= PLAYER_SESSION_TTL_MS) {
+                savedProfile = rawSaved;
+            } else {
+                localStorage.removeItem(savedProfileKey);
+            }
+        } else {
+            savedProfile = rawSaved;
+        }
+    }
+} catch (e) {}
 
 export const state = {
     role: initialRole,
@@ -677,7 +686,7 @@ export const state = {
     voteDeptFilter: 'ALL',
     pendingVoteValue: '',
     userProfile: savedProfile || { identityKey: '', rosterId: '', name: '', dept: '', group: '' },
-    isJoined: initialRole === 'player' ? false : Boolean(savedProfile && savedProfile.name && savedProfile.identityKey),
+    isJoined: Boolean(savedProfile && savedProfile.name && savedProfile.identityKey),
     myChoice: null,
     myBuzzTime: null,
     myScoreEarned: 0,

@@ -42,7 +42,7 @@ function scheduleRender(force = false) {
         return;
     }
     const isHotBuzzPhase = (state.role === 'player' && (state.gamePhase === 'PLAYING' || state.gamePhase === 'TEST' || state.gamePhase === 'MUSIC') && state.status === 'GO' && state.myChoice === null && !state.isFouled);
-    const minGap = isHotBuzzPhase ? 250 : 60;
+    const minGap = isHotBuzzPhase ? 300 : (state.role === 'host' ? 100 : 80);
     const elapsed = Date.now() - lastRenderAt;
     if (elapsed >= minGap) {
         lastRenderAt = Date.now();
@@ -653,7 +653,9 @@ export async function confirmGuestLogin() {
         return;
     }
 
-    try { localStorage.setItem(savedProfileKey, JSON.stringify(state.userProfile)); } catch (e) {}
+    try { const profileWithTs = { ...state.userProfile, savedAt: Date.now() };
+    state.userProfile = profileWithTs;
+    localStorage.setItem(savedProfileKey, JSON.stringify(profileWithTs)); } catch (e) {}
     renderCallback();
 }
 
@@ -696,7 +698,9 @@ export async function confirmDropdownLogin() {
         return;
     }
 
-    try { localStorage.setItem(savedProfileKey, JSON.stringify(state.userProfile)); } catch (e) {}
+    try { const profileWithTs = { ...state.userProfile, savedAt: Date.now() };
+    state.userProfile = profileWithTs;
+    localStorage.setItem(savedProfileKey, JSON.stringify(profileWithTs)); } catch (e) {}
     renderCallback();
 }
 

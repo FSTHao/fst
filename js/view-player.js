@@ -192,6 +192,22 @@ export function renderPlayerView({
                     <div class="absolute top-4 left-4 scale-75 origin-top-left">${svgLogoHTML}</div>
                     <h2 class="text-xl font-black text-[#1e3a5f] mb-1 mt-9">尾牙搶答大賽</h2>
                     <p class="text-[11px] text-gray-500 mb-4">房間代碼: <span class="text-red-600 font-black">${state.roomCode}</span></p>
+                    ${/\bLine\//i.test(navigator.userAgent || '') ? `
+                        <div class="mb-4 p-3 rounded-2xl bg-amber-50 border-2 border-amber-400 text-left space-y-2">
+                            <div class="text-xs font-black text-amber-900 leading-snug">
+                                ⚠️ 偵測到您正使用 LINE 內建瀏覽器
+                            </div>
+                            <p class="text-[11px] font-bold text-amber-800 leading-relaxed">
+                                為避免音效受阻、搶答延遲或畫面被系統重置，建議改用手機內建的 <b>Safari</b> 或 <b>Chrome</b> 開啟。
+                            </p>
+                            <button type="button" onclick="copyCurrentPlayerUrl()" class="w-full py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs shadow transition cursor-pointer">
+                                📋 一鍵複製網址（貼至瀏覽器開啟）
+                            </button>
+                            <div class="text-[10px] text-amber-700 font-bold text-center">
+                                或點選右上角「⋯」→「以預設瀏覽器開啟」
+                            </div>
+                        </div>
+                    ` : ''}
 
                     <div class="space-y-3 text-left">
                         <div>
