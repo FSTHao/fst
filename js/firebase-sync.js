@@ -1558,9 +1558,9 @@ export async function adjustPlayerScore(targetIdentityKey, playerName, deltaPoin
 
 
 export async function setRoomCode(nextRoomCode) {
-    const clean = String(nextRoomCode || '').trim();
+    const clean = String(nextRoomCode || '').trim().replace(/[^A-Za-z0-9_-]/g, '');
     if (!clean) {
-        alert('請先輸入有效的房號！');
+        alert('請先輸入有效的房號（英數、底線或連字號）！');
         return false;
     }
     state.roomCode = clean;

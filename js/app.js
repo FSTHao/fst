@@ -493,3 +493,18 @@ window.generateAndSetRoomCode = async () => {
     const code = String(Math.floor(1000 + Math.random() * 9000));
     await setRoomCode(code);
 };
+
+window.promptRoomCodeModal = async () => {
+    const current = String(state.roomCode || '').trim();
+    const input = window.prompt(
+        '請輸入要使用的房號（留空並按確定將自動產生 4 位隨機房號）：',
+        current
+    );
+    if (input === null) return;
+    const trimmed = String(input || '').trim();
+    if (!trimmed) {
+        await window.generateAndSetRoomCode();
+        return;
+    }
+    await setRoomCode(trimmed);
+};

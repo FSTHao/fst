@@ -560,7 +560,15 @@ function resolveInitialRoomCode() {
         const fromStorage = String(localStorage.getItem('party_room_code') || '').trim();
         if (fromStorage) return fromStorage;
     } catch (e) {}
-    return '';
+    const generated = String(Math.floor(1000 + Math.random() * 9000));
+    try {
+        const url = new URL(window.location.href);
+        if (!url.searchParams.get('room')) {
+            url.searchParams.set('room', generated);
+            window.history.replaceState({}, '', url.toString());
+        }
+    } catch (e) {}
+    return generated;
 }
 
 const roomCode = resolveInitialRoomCode();
