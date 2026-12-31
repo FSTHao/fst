@@ -1568,6 +1568,8 @@ export async function setRoomCode(nextRoomCode) {
         localStorage.setItem('party_room_code', clean);
         const url = new URL(window.location.href);
         url.searchParams.set('room', clean);
+        const curRole = String(state.role || 'host').trim().toLowerCase();
+        url.hash = `role=${encodeURIComponent(curRole)}&room=${encodeURIComponent(clean)}`;
         window.history.replaceState({}, '', url.toString());
     } catch (e) {}
 

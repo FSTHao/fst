@@ -96,10 +96,11 @@ export function renderModals() {
                         ${isConsoleQr ? '・<span class="text-[#1e3a5f] font-bold">控制台連結（需密碼）</span>' : ''}
                     </p>
                     <div class="bg-gray-50 p-3.5 rounded-2xl inline-block mb-3.5 border border-gray-200 shadow-inner">
-                        <img src="${qrApiUrl}" alt="QR Code" class="w-56 h-56 mx-auto block" />
+                        <img src="${qrApiUrl}" alt="QR Code" class="w-56 h-56 mx-auto block" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
+                        <div class="hidden w-56 h-56 mx-auto flex items-center justify-center p-4 bg-amber-50 border-2 border-amber-300 rounded-xl text-amber-900 text-xs font-bold text-center leading-relaxed">QR 圖片載入失敗（可能受網路或防火牆阻擋），請直接複製下方連結提供給參賽者。</div>
                     </div>
                     <div class="mb-3.5">
-                        <input type="text" readonly value="${activeQrUrl}" onclick="this.select();" class="w-full bg-gray-100 border border-gray-300 rounded-lg px-2.5 py-1 text-xs md:text-sm text-gray-700 text-center select-all cursor-pointer" />
+                        <input type="text" readonly value="${escapeHtml(activeQrUrl)}" onclick="this.select();" class="w-full bg-gray-100 border border-gray-300 rounded-lg px-2.5 py-1 text-xs md:text-sm text-gray-700 text-center select-all cursor-pointer" />
                         <span class="text-[11px] md:text-xs text-gray-400 mt-1 block">點擊上方網址即可直接複製連結</span>
                     </div>
 
@@ -268,7 +269,7 @@ export function renderModals() {
                             <button onclick="addRegularQ()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs">+ 新增一題</button>
                             <button onclick="setAllRegularQEnabled(true)" class="px-2.5 py-2 bg-blue-50 hover:bg-blue-100 text-[#1e3a5f] border border-blue-200 font-bold rounded-xl text-xs">全選</button>
                             <button onclick="setAllRegularQEnabled(false)" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-300 font-bold rounded-xl text-xs">取消全選</button>
-                            <button onclick="resetDefaultRegularQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設</button>
+                            <button onclick="if(confirm('確定要將「正規題庫」還原為預設值嗎？目前的自訂修改將會被覆蓋。')) resetDefaultRegularQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設</button>
                         </div>
                         <div class="flex gap-2">
                             <button onclick="toggleEditModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
@@ -336,7 +337,7 @@ export function renderModals() {
                             <button onclick="addTestQ()" class="px-3 py-2 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-xl text-xs">+ 新增測試題</button>
                             <button onclick="setAllTestQEnabled(true)" class="px-2.5 py-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border border-cyan-200 font-bold rounded-xl text-xs">全選</button>
                             <button onclick="setAllTestQEnabled(false)" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-300 font-bold rounded-xl text-xs">取消全選</button>
-                            <button onclick="resetDefaultTestQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設</button>
+                            <button onclick="if(confirm('確定要將「測試題庫」還原為預設值嗎？目前的自訂修改將會被覆蓋。')) resetDefaultTestQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設</button>
                         </div>
                         <div class="flex gap-2">
                             <button onclick="toggleTestEditModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
@@ -433,7 +434,7 @@ export function renderModals() {
                             <button onclick="addBonusQ()" class="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs">+ 新增加分題</button>
                             <button onclick="setAllBonusQEnabled(true)" class="px-2.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold rounded-xl text-xs">全選</button>
                             <button onclick="setAllBonusQEnabled(false)" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-300 font-bold rounded-xl text-xs">取消全選</button>
-                            <button onclick="resetDefaultBonusQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設</button>
+                            <button onclick="if(confirm('確定要將「加分題庫」還原為預設值嗎？目前的自訂修改將會被覆蓋。')) resetDefaultBonusQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設</button>
                         </div>
                         <div class="flex gap-2">
                             <button onclick="toggleBonusEditModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
@@ -508,7 +509,7 @@ export function renderModals() {
                             <button onclick="addMusicQ()" class="px-3 py-2 bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold rounded-xl text-xs">+ 新增音樂題</button>
                             <button onclick="setAllMusicQEnabled(true)" class="px-2.5 py-2 bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300 font-bold rounded-xl text-xs">全選</button>
                             <button onclick="setAllMusicQEnabled(false)" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-300 font-bold rounded-xl text-xs">取消全選</button>
-                            <button onclick="resetDefaultMusicQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設</button>
+                            <button onclick="if(confirm('確定要將「音樂猜歌題庫」還原為預設值嗎？目前的自訂修改將會被覆蓋。')) resetDefaultMusicQ()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設</button>
                         </div>
                         <div class="flex gap-2">
                             <button onclick="toggleMusicEditModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
@@ -555,7 +556,7 @@ export function renderModals() {
                     <div class="flex justify-between items-center gap-2 mt-4 pt-3 border-t border-gray-200">
                         <div class="flex gap-2">
                             <button onclick="addRosterRow()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs">+ 新增一人</button>
-                            <button onclick="resetDefaultRoster()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設名單</button>
+                            <button onclick="if(confirm('確定要將「參賽人員名單」還原為預設名單嗎？')) resetDefaultRoster()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設名單</button>
                         </div>
                         <div class="flex gap-2">
                             <button onclick="toggleRosterModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
@@ -613,7 +614,7 @@ export function renderModals() {
                         </div>
                     </div>
                     <div class="flex justify-between items-center gap-2 mt-4 pt-3 border-t border-gray-200">
-                        <button onclick="resetDefaultGameRules()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設規則</button>
+                        <button onclick="if(confirm('確定要將「遊戲規則」還原為預設規則嗎？')) resetDefaultGameRules()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原預設規則</button>
                         <div class="flex gap-2">
                             <button onclick="toggleRulesModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
                             <button onclick="saveGameRulesModal()" class="px-5 py-2 bg-indigo-700 hover:bg-indigo-800 text-white font-black rounded-xl text-xs shadow">💾 儲存並同步</button>
@@ -663,7 +664,7 @@ export function renderModals() {
                     <div class="flex justify-between items-center gap-2 mt-4 pt-3 border-t border-gray-200">
                         <div class="flex gap-2">
                             <button onclick="addAwardRow()" class="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs">+ 新增名次</button>
-                            <button onclick="resetDefaultAwards()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原此版預設</button>
+                            <button onclick="if(confirm('確定要將「此版本獎項設定」還原為預設值嗎？')) resetDefaultAwards()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs">還原此版預設</button>
                         </div>
                         <div class="flex gap-2">
                             <button onclick="toggleAwardsModal(false)" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-xs">取消</button>
