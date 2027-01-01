@@ -391,6 +391,7 @@ export function normalizeQuestions(list, fallback = defaultQuestions) {
     return list.map((q, idx) => ({
         id: q.id || (idx + 1),
         origOrder: q.origOrder || (idx + 1),
+        fixedOrder: (Number.isInteger(Number(q.fixedOrder)) && Number(q.fixedOrder) >= 1) ? Number(q.fixedOrder) : null,
         enabled: q.enabled !== false,
         question: q.question || "未命名題目",
         imageUrl: q.imageUrl || "",
@@ -460,7 +461,40 @@ export function buildActiveQuestions(rawList, shuffleQ, shuffleOpt) {
     }));
     const enabledOnly = normalizedAll.filter(q => q.enabled !== false);
     const normalized = enabledOnly.length > 0 ? enabledOnly : normalizedAll;
-    const qList = shuffleQ ? shuffleArray(normalized) : normalized.slice();
+    let qList = [];
+    if (shuffleQ) {
+        const totalSlots = normalized.length;
+        const result = new Array(totalSlots).fill(null);
+        const fixedItems = [];
+        const randomItems = [];
+        normalized.forEach(q => {
+            const pos = (Number.isInteger(Number(q.fixedOrder)) && Number(q.fixedOrder) >= 1) ? Number(q.fixedOrder) : null;
+            if (pos !== null && pos <= totalSlots) {
+                fixedItems.push({ q, pos });
+            } else {
+                randomItems.push(q);
+            }
+        });
+        const overflowFixed = [];
+        fixedItems.forEach(({ q, pos }) => {
+            const targetIdx = pos - 1;
+            if (result[targetIdx] === null) {
+                result[targetIdx] = q;
+            } else {
+                overflowFixed.push(q);
+            }
+        });
+        const pool = shuffleArray([...randomItems, ...overflowFixed]);
+        let poolIdx = 0;
+        for (let i = 0; i < totalSlots; i++) {
+            if (result[i] === null) {
+                result[i] = pool[poolIdx++];
+            }
+        }
+        qList = result.filter(Boolean);
+    } else {
+        qList = normalized.slice();
+    }
     return qList.map((q, idx) => {
         const origCorrectKey = ["A", "B", "C", "D"].includes(q.correctOption) ? q.correctOption : "A";
         const entries = ['A', 'B', 'C', 'D'].map(k => ({

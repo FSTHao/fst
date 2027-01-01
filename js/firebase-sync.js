@@ -1115,6 +1115,8 @@ export async function hostAction(action) {
     const len = Math.max(1, qList.length);
     const updates = { gamePhase: 'PLAYING' };
     if (action === 'READY') {
+        const curQ = qList[state.currentQIndex] || {};
+        await backupCurrentScoresToCloud('BEFORE_READY', { phase: 'PLAYING', qIndex: state.currentQIndex, qLabel: curQ.question ? `正規#${state.currentQIndex + 1} ${String(curQ.question).slice(0, 20)}` : `正規#${state.currentQIndex + 1}` });
         updates.status = 'READY';
         updates.startTime = 0;
         updates.buzzes = null;
@@ -1160,6 +1162,8 @@ export async function testAction(action) {
     const len = Math.max(1, tList.length);
     const updates = { gamePhase: 'TEST' };
     if (action === 'READY') {
+        const curT = tList[state.currentQIndex] || {};
+        await backupCurrentScoresToCloud('BEFORE_READY', { phase: 'TEST', qIndex: state.currentQIndex, qLabel: curT.question ? `測試#${state.currentQIndex + 1} ${String(curT.question).slice(0, 20)}` : `測試#${state.currentQIndex + 1}` });
         updates.status = 'READY';
         updates.startTime = 0;
         updates.buzzes = null;
@@ -1816,4 +1820,168 @@ export async function sendMusicControl(action, useFull = null) {
     };
     state.musicControl = ctrl;
     await update(roomRef, { musicControl: ctrl });
+}
+
+
+export async function backupCurrentScoresToCloud(reason = 'MANUAL', extraInfo = {}) {
+    if (!db || !roomRef) return false;
+    try {
+        const snap = await get(ref(db, `rooms/${state.roomCode}/scores`));
+        const scoresData = snap.val() || {};
+        const now = Date.now();
+        const phase = String(extraInfo.phase || state.gamePhase || 'PLAYING');
+        const qIndex = Number.isInteger(extraInfo.qIndex) ? extraInfo.qIndex : (Number.isInteger(state.currentQIndex) ? state.currentQIndex : 0);
+        const qLabel = String(extraInfo.qLabel || `${phase} #${qIndex + 1}`);
+        const snapshotPayload = {
+            createdAt: now,
+            timeText: new Date(now).toLocaleString('zh-TW', { hour12: false }),
+            reason: String(reason || 'MANUAL'),
+            phase,
+            qIndex,
+            qLabel,
+            scores: scoresData
+        };
+        await set(ref(db, `rooms/${state.roomCode}/scoreSnapshots/${now}`), snapshotPayload);
+        await set(ref(db, `rooms/${state.roomCode}/lastScoreSnapshot`), snapshotPayload);
+        return true;
+    } catch (e) {
+        console.warn('backupCurrentScoresToCloud failed:', e);
+        return false;
+    }
+}
+
+export async function listScoreSnapshots() {
+    if (!db || !roomRef) return [];
+    try {
+        const snap = await get(ref(db, `rooms/${state.roomCode}/scoreSnapshots`));
+        const all = snap.val() || {};
+        return Object.entries(all)
+            .map(([key, val]) => ({ key, ...(val || {}) }))
+            .sort((a, b) => Number(b.createdAt || b.key || 0) - Number(a.createdAt || a.key || 0));
+    } catch (e) {
+        console.warn('listScoreSnapshots failed:', e);
+        return [];
+    }
+}
+
+export async function restoreScoreSnapshotByKey(snapshotKey = '') {
+    if (!db || !roomRef) return false;
+    try {
+        const list = await listScoreSnapshots();
+        if (!list.length) {
+            alert('目前雲端尚無任何積分快照可供還原！');
+            return false;
+        }
+
+        let target = null;
+        if (snapshotKey) {
+            target = list.find(item => String(item.key) === String(snapshotKey)) || null;
+        } else {
+            const recent = list.slice(0, 15);
+            const menuLines = recent.map((item, idx) => {
+                const count = item.scores && typeof item.scores === 'object' ? Object.keys(item.scores).length : 0;
+                return `${idx + 1}. [${item.timeText || item.key}] ${item.qLabel || item.phase || '未知題目'} (${item.reason || 'SNAPSHOT'}, ${count}人)`;
+            });
+            const pick = window.prompt(
+                `請輸入要還原的積分版本編號（1 = 最新快照，數字越大越早）：\n\n${menuLines.join('\n')}`,
+                '1'
+            );
+            if (pick === null) return false;
+            const trimmed = String(pick).trim();
+            const num = Number(trimmed);
+            if (Number.isInteger(num) && num >= 1 && num <= recent.length) {
+                target = recent[num - 1];
+            } else {
+                target = list.find(item => String(item.key) === trimmed) || null;
+            }
+        }
+
+        if (!target) {
+            alert('找不到指定的積分快照版本，請重新選擇！');
+            return false;
+        }
+
+        const ok = confirm(
+            `確定要將累積總積分還原至以下版本嗎？目前的最新分數將會被覆蓋！\n` +
+            `・題目：${target.qLabel || '未知題目'}\n` +
+            `・模式：${target.phase || '-'}\n` +
+            `・時間：${target.timeText || target.key}\n` +
+            `・類型：${target.reason || 'SNAPSHOT'}`
+        );
+        if (!ok) return false;
+
+        await set(ref(db, `rooms/${state.roomCode}/scores`), target.scores || null);
+        await set(ref(db, `rooms/${state.roomCode}/lastScoreSnapshot`), {
+            createdAt: target.createdAt || Number(target.key) || Date.now(),
+            timeText: target.timeText || '',
+            reason: target.reason || 'SNAPSHOT',
+            phase: target.phase || '',
+            qIndex: target.qIndex ?? 0,
+            qLabel: target.qLabel || '',
+            scores: target.scores || null
+        });
+        playSound('click');
+        alert(`✅ 已還原至快照：${target.qLabel || '未知題目'}（${target.timeText || ''}）`);
+        return true;
+    } catch (e) {
+        console.warn('restoreScoreSnapshotByKey failed:', e);
+        alert('還原失敗，請檢查網路連線與 Firebase 權限。');
+        return false;
+    }
+}
+
+export async function restorePreviousScoresSnapshot(snapshotKey = '') {
+    return restoreScoreSnapshotByKey(snapshotKey);
+}
+
+export async function exportScoreSnapshotsCsv() {
+    if (!db || !roomRef) return;
+    try {
+        const snap = await get(ref(db, `rooms/${state.roomCode}/scoreSnapshots`));
+        const all = snap.val() || {};
+        const keys = Object.keys(all).sort();
+        if (keys.length === 0) {
+            alert('目前雲端尚無任何積分備份紀錄！');
+            return;
+        }
+        const rows = [['備份時間', '觸發類型', '模式', '題號/題目', '部門', '姓名', '身分鍵', '累積總分', '答對題數']];
+        const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        for (const k of keys) {
+            const item = all[k] || {};
+            const scoresObj = (item.scores && typeof item.scores === 'object') ? item.scores : {};
+            const scoreEntries = Object.entries(scoresObj);
+            if (scoreEntries.length === 0) {
+                rows.push([item.timeText || '', item.reason || '', item.phase || '', item.qLabel || '', '', '', '', 0, 0]);
+            } else {
+                for (const [idKey, s] of scoreEntries) {
+                    const obj = s || {};
+                    rows.push([
+                        item.timeText || '',
+                        item.reason || '',
+                        item.phase || '',
+                        item.qLabel || '',
+                        obj.dept || '',
+                        obj.name || '',
+                        idKey,
+                        obj.totalScore ?? 0,
+                        obj.correctCount ?? 0
+                    ]);
+                }
+            }
+        }
+        const csvContent = '\uFEFF' + rows.map(r => r.map(escCsv).join(',')).join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+        a.href = url;
+        a.download = `scores_backup_${state.roomCode}_${stamp}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+        console.warn('exportScoreSnapshotsCsv failed:', e);
+        alert('匯出失敗，請檢查網路連線與瀏覽器下載權限。');
+    }
 }

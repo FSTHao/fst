@@ -72,6 +72,10 @@ import {
     reshuffleQuestionsNow,
     clearPlayersList,
     clearTotalScores,
+    backupCurrentScoresToCloud,
+    restorePreviousScoresSnapshot,
+    listScoreSnapshots,
+    exportScoreSnapshotsCsv,
     syncConsolePassword,
     syncRoster,
     syncGameRules,
@@ -343,6 +347,13 @@ window.toggleRevealAnswer = toggleRevealAnswer;
     window.reshuffleQuestionsNow = reshuffleQuestionsNow;
     window.clearPlayersList = clearPlayersList;
     window.clearTotalScores = clearTotalScores;
+window.backupCurrentScoresToCloud = async () => {
+    const ok = await backupCurrentScoresToCloud('MANUAL');
+    alert(ok ? '✅ 已手動備份目前積分至雲端！' : '備份失敗，請檢查連線。');
+};
+window.restorePreviousScoresSnapshot = restorePreviousScoresSnapshot;
+window.listScoreSnapshots = listScoreSnapshots;
+window.exportScoreSnapshotsCsv = exportScoreSnapshotsCsv;
     window.kickPlayer = kickPlayer;
     window.adjustPlayerScore = adjustPlayerScore;
 

@@ -480,6 +480,11 @@ export function renderConsoleView({
                             <button onclick="toggleSound()" class="w-full py-2 btn-secondary rounded-xl text-xs">${state.soundEnabled ? '🔊 控台音效開' : '🔇 控台音效關'}</button>
                             <button onclick="if(confirm('確定要清空所有在線人員名單嗎？此動作無法復原。')) clearPlayersList()" class="flex-1 py-2 btn-secondary rounded-xl text-xs text-red-600">🗑️ 清空在線名單</button>
                             <button onclick="if(confirm('確定要清空所有累積總積分嗎？此動作無法復原。')) clearTotalScores()" class="flex-1 py-2 btn-secondary rounded-xl text-xs text-red-600">🏆 清空累積總積分</button>
+                    </div>
+                    <div class="flex gap-2 mt-2">
+                        <button onclick="restorePreviousScoresSnapshot()" class="flex-1 py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold rounded-xl text-xs">⏪ 選擇版本還原積分</button>
+                        <button onclick="backupCurrentScoresToCloud()" class="flex-1 py-2 bg-blue-100 hover:bg-blue-200 text-blue-900 font-bold rounded-xl text-xs">☁️ 手動備份積分</button>
+                        <button onclick="exportScoreSnapshotsCsv()" class="flex-1 py-2 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold rounded-xl text-xs">📥 匯出 Excel (CSV)</button>
                         </div>
 
                         <div>

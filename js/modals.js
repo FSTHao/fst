@@ -229,6 +229,11 @@ export function renderModals() {
                                             ${q.enabled !== false ? '啟用本題' : '已停用'}
                                         </label>
                                         <span class="text-xs font-black text-[#1e3a5f]">第 ${idx + 1} 題</span>
+                                        <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-blue-200 bg-blue-50 text-[11px] font-bold text-blue-800" title="開啟隨機順序時，可指定此題固定出現在第幾題；留空則參與隨機排序">
+                                            固定第
+                                            <input type="number" min="1" max="${qList.length}" data-q-idx="${idx}" data-field="fixedOrder" value="${q.fixedOrder || ''}" placeholder="隨機" onchange="setRegularQFixedOrder(${idx}, this.value)" class="w-10 bg-white border border-blue-300 rounded px-1 py-0.5 text-center text-[11px] font-black text-blue-900 outline-none" />
+                                            題
+                                        </label>
                                     </div>
                                     <div class="flex items-center gap-2">
                                         <button onclick="moveRegularQ(${idx}, -1)" class="text-xs bg-white border border-gray-300 px-2 py-0.5 rounded hover:bg-gray-100" ${idx === 0 ? 'disabled' : ''}>↑</button>
@@ -857,7 +862,19 @@ export function bindModalGlobals(renderFn) {
         return list;
     }
 
-    window.toggleRegularQEnabled = (idx, checked) => {
+    window.setRegularQFixedOrder = (idx, val) => {
+    const list = state.editingQuestions;
+    if (!Array.isArray(list) || !list[idx]) return;
+    const raw = String(val || '').trim();
+    if (!raw) {
+        list[idx].fixedOrder = null;
+        return;
+    }
+    const num = Math.max(1, Math.min(list.length, Math.floor(Number(raw))));
+    list[idx].fixedOrder = Number.isFinite(num) ? num : null;
+};
+
+window.toggleRegularQEnabled = (idx, checked) => {
         const list = collectRegularQFromDom();
         if (list[idx]) list[idx].enabled = Boolean(checked);
         renderFn();
